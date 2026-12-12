@@ -65,6 +65,46 @@ def test_student_t_interval_requires_two_observations_and_uses_small_sample_crit
     assert high == pytest.approx(2.0 + 12.706)
 
 
+def test_partial_experiment_reports_outcomes_without_an_unpaired_delta(tmp_path):
+    spec = ExperimentSpec(
+        base_config=_base_config(),
+        models=[
+            ModelVariant(id=name, label=name, provider=LLMProvider.mock, model="mock")
+            for name in ("a", "b", "c")
+        ],
+        seeds=[1, 2, 3],
+    )
+    cells = [
+        ExperimentCell(
+            id=f"{model.id}:{seed}",
+            model_variant_id=model.id,
+            model_label=model.label,
+            seed=seed,
+            repeat_index=0,
+            status=CellStatus.completed if succeeded else CellStatus.failed,
+            score=80 if succeeded else None,
+            success=succeeded,
+        )
+        for model in spec.models
+        for seed in spec.seeds
+        for succeeded in [(model.id, seed) in {("a", 1), ("b", 2)}]
+    ]
+    manager = ExperimentManager(root=tmp_path)
+    manager.records["partial"] = ExperimentRecord(
+        id="partial", spec=spec, created_at=0, cells=cells
+    )
+    first, second, third = manager.aggregates("partial")
+    for aggregate in (first, second):
+        assert (aggregate.scheduled, aggregate.completed, aggregate.failed) == (3, 1, 2)
+        assert aggregate.n == aggregate.successes == 1
+    assert third.failed == 3
+    assert third.success_rate is third.mean_score is None
+    assert all(
+        pair.n_pairs == 0 and pair.mean_score_delta is None
+        for pair in manager.pairwise("partial")
+    )
+
+
 def test_recovery_blocks_queued_work_when_inflight_cell_may_still_run(tmp_path, monkeypatch):
     spec = ExperimentSpec(
         base_config=_base_config(),

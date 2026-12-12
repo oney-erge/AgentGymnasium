@@ -272,18 +272,19 @@ export function ExperimentsScreen() {
                   Fewer than five observations are preliminary; one observation has no interval.</p>
                 <table style={table()}>
                   <thead>
-                    <tr><Th>Model</Th><Th>n</Th><Th>Success</Th><Th>Mean ± SD</Th><Th>95% CI</Th><Th>Tokens</Th><Th>Latency</Th></tr>
+                    <tr><Th>Model</Th><Th>Completed</Th><Th>Failed</Th><Th>Scored success</Th><Th>Mean ± SD</Th><Th>95% CI</Th><Th>Tokens</Th><Th>Latency</Th></tr>
                   </thead>
                   <tbody>
                     {aggregates.map((aggregate) => (
                       <tr key={aggregate.model_variant_id}>
                         <Td>{aggregate.model_label}</Td>
-                        <Td>{aggregate.n}</Td>
-                        <Td>{(aggregate.success_rate * 100).toFixed(0)}%</Td>
-                        <Td>{aggregate.mean_score.toFixed(1)} ± {aggregate.stddev_score.toFixed(1)}</Td>
+                        <Td>{aggregate.completed}/{aggregate.scheduled}</Td>
+                        <Td>{aggregate.failed}</Td>
+                        <Td>{aggregate.successes}/{aggregate.n}</Td>
+                        <Td>{aggregate.mean_score == null ? '—' : `${aggregate.mean_score.toFixed(1)} ± ${aggregate.stddev_score?.toFixed(1)}`}</Td>
                         <Td>{aggregate.ci95_low == null || aggregate.ci95_high == null ? 'n < 2' : `${aggregate.ci95_low.toFixed(1)}–${aggregate.ci95_high.toFixed(1)}`}</Td>
-                        <Td>{aggregate.mean_tokens.toFixed(0)}</Td>
-                        <Td>{aggregate.mean_latency_ms.toFixed(0)}ms</Td>
+                        <Td>{aggregate.mean_tokens?.toFixed(0) ?? '—'}</Td>
+                        <Td>{aggregate.mean_latency_ms == null ? '—' : `${aggregate.mean_latency_ms.toFixed(0)}ms`}</Td>
                       </tr>
                     ))}
                   </tbody>
@@ -303,7 +304,7 @@ export function ExperimentsScreen() {
                           <Td>{comparison.model_a_label} − {comparison.model_b_label}</Td>
                           <Td>{comparison.n_pairs}</Td>
                           <Td>{comparison.wins_a} / {comparison.ties} / {comparison.wins_b}</Td>
-                          <Td>{comparison.mean_score_delta.toFixed(2)}</Td>
+                          <Td>{comparison.mean_score_delta?.toFixed(2) ?? '—'}</Td>
                           <Td>{comparison.ci95_low == null || comparison.ci95_high == null ? 'n < 2' : `${comparison.ci95_low.toFixed(2)}…${comparison.ci95_high.toFixed(2)}`}</Td>
                         </tr>
                       ))}

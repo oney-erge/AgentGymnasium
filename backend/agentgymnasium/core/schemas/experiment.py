@@ -63,14 +63,17 @@ class ExperimentAggregate(BaseModel):
     model_variant_id: str
     model_label: str
     n: int
+    scheduled: int
+    completed: int
+    failed: int
     successes: int
-    success_rate: float
-    mean_score: float
-    stddev_score: float
+    success_rate: float | None
+    mean_score: float | None
+    stddev_score: float | None
     ci95_low: float | None
     ci95_high: float | None
-    mean_latency_ms: float
-    mean_tokens: float
+    mean_latency_ms: float | None
+    mean_tokens: float | None
 
 
 class ExperimentPairwise(BaseModel):
@@ -82,7 +85,7 @@ class ExperimentPairwise(BaseModel):
     wins_a: int
     ties: int
     wins_b: int
-    mean_score_delta: float
+    mean_score_delta: float | None
     ci95_low: float | None
     ci95_high: float | None
 
