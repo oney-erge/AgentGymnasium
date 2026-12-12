@@ -416,14 +416,17 @@ export interface ExperimentAggregate {
   model_variant_id: string
   model_label: string
   n: number
+  scheduled: number
+  completed: number
+  failed: number
   successes: number
-  success_rate: number
-  mean_score: number
-  stddev_score: number
+  success_rate: number | null
+  mean_score: number | null
+  stddev_score: number | null
   ci95_low: number | null
   ci95_high: number | null
-  mean_latency_ms: number
-  mean_tokens: number
+  mean_latency_ms: number | null
+  mean_tokens: number | null
 }
 
 export interface ExperimentPairwise {
@@ -435,7 +438,7 @@ export interface ExperimentPairwise {
   wins_a: number
   ties: number
   wins_b: number
-  mean_score_delta: number
+  mean_score_delta: number | null
   ci95_low: number | null
   ci95_high: number | null
 }

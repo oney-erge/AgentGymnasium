@@ -356,34 +356,31 @@ class ExperimentManager:
             return None
         result: list[ExperimentAggregate] = []
         for variant in record.spec.models:
-            cells = [
-                c
-                for c in record.cells
-                if c.model_variant_id == variant.id
-                and c.status == CellStatus.completed
-                and c.score is not None
-            ]
-            if not cells:
-                continue
-            scores = [float(c.score) for c in cells if c.score is not None]
-            mean = statistics.fmean(scores)
-            stddev = statistics.stdev(scores) if len(scores) > 1 else 0.0
+            cells = [c for c in record.cells if c.model_variant_id == variant.id]
+            completed = [c for c in cells if c.status == CellStatus.completed]
+            scored = [c for c in completed if c.score is not None]
+            scores = [float(c.score) for c in scored if c.score is not None]
+            successes = sum(1 for c in scored if c.success)
+            stddev = None if not scores else statistics.stdev(scores) if len(scores) > 1 else 0.0
             ci_low, ci_high = _mean_interval(scores)
             result.append(
                 ExperimentAggregate(
                     model_variant_id=variant.id,
                     model_label=variant.label,
-                    n=len(cells),
-                    successes=sum(1 for c in cells if c.success),
-                    success_rate=sum(1 for c in cells if c.success) / len(cells),
-                    mean_score=mean,
+                    n=len(scored),
+                    scheduled=len(cells),
+                    completed=len(completed),
+                    failed=sum(c.status == CellStatus.failed for c in cells),
+                    successes=successes,
+                    success_rate=successes / len(scored) if scored else None,
+                    mean_score=statistics.fmean(scores) if scores else None,
                     stddev_score=stddev,
                     ci95_low=ci_low,
                     ci95_high=ci_high,
-                    mean_latency_ms=statistics.fmean(c.latency_ms for c in cells),
+                    mean_latency_ms=statistics.fmean(c.latency_ms for c in scored) if scored else None,
                     mean_tokens=statistics.fmean(
-                        c.input_tokens + c.output_tokens for c in cells
-                    ),
+                        c.input_tokens + c.output_tokens for c in scored
+                    ) if scored else None,
                 )
             )
         return result
@@ -413,7 +410,7 @@ class ExperimentManager:
                     for key in paired_keys
                 ]
                 n_pairs = len(deltas)
-                mean_delta = statistics.fmean(deltas) if deltas else 0.0
+                mean_delta = statistics.fmean(deltas) if deltas else None
                 ci_low, ci_high = _mean_interval(deltas)
                 comparisons.append(
                     ExperimentPairwise(
