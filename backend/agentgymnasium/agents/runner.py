@@ -226,6 +226,8 @@ def _world_context(config: LaunchConfig, preset: ScenarioPreset | None, design: 
     if design.bodies:
         objs = "; ".join(_describe_body(b) for b in design.bodies[:14])
         lines.append(f"Objects already in the world (build on / connect to these): {objs}.")
+        if any(not b.static for b in design.bodies):
+            lines.append("Movable objects start at rest where listed and fall under gravity.")
     goal = preset.goal if preset else {}
     if isinstance(goal.get("goal_x"), (int, float)):
         lines.append(
