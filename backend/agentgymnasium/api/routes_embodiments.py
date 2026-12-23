@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import secrets
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Path
 from pydantic import BaseModel
 
 from agentgymnasium.core.env import env
@@ -16,8 +17,12 @@ from agentgymnasium.core.schemas.embodiment import (
     EmbodimentObservation,
     EnvironmentMode,
 )
-from agentgymnasium.embodiments.safety import SafetyViolation
-from agentgymnasium.services.embodiment_episode_service import run_embodiment_episode
+from agentgymnasium.embodiments.safety import SafetyViolation, StopUnconfirmed, UnknownAction
+from agentgymnasium.services.embodiment_episode_service import (
+    get_episode,
+    run_embodiment_episode,
+    shadow_mock_episode,
+)
 from agentgymnasium.services.embodiment_service import embodiment_manager
 
 
@@ -56,7 +61,8 @@ def _device_or_404(device_id: str) -> EmbodimentDevice:
 
 
 def _safety_error(exc: Exception) -> HTTPException:
-    return HTTPException(status_code=409, detail=str(exc))
+    status = 503 if isinstance(exc, (UnknownAction, StopUnconfirmed)) else 409
+    return HTTPException(status_code=status, detail=str(exc))
 
 
 def _authorize_real_device(
@@ -96,7 +102,10 @@ async def embodiment_events(
 @router.get("/{device_id}/observation", response_model=EmbodimentObservation)
 async def observe_embodiment(device_id: str) -> EmbodimentObservation:
     _device_or_404(device_id)
-    return await embodiment_manager.observe(device_id)
+    try:
+        return await embodiment_manager.observe(device_id)
+    except SafetyViolation as exc:
+        raise _safety_error(exc) from exc
 
 
 @router.post("/{device_id}/arm", response_model=ArmResponse)
@@ -184,7 +193,10 @@ async def disarm_embodiment(
 @router.post("/{device_id}/emergency-stop", status_code=204)
 async def emergency_stop_embodiment(device_id: str) -> None:
     _device_or_404(device_id)
-    await embodiment_manager.emergency_stop(device_id)
+    try:
+        await embodiment_manager.emergency_stop(device_id)
+    except StopUnconfirmed as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.post("/{device_id}/reset-emergency-stop", status_code=204)
@@ -204,3 +216,25 @@ async def reset_emergency_stop(
         await embodiment_manager.reset_emergency_stop(device_id)
     except SafetyViolation as exc:
         raise _safety_error(exc) from exc
+
+EpisodeId = Annotated[str, Path(pattern=r"^embodied-[a-f0-9]{12}$")]
+
+
+def _recorded_episode(episode_id: str) -> EmbodimentEpisodeResult:
+    try:
+        return get_episode(episode_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Episode recording was not found.") from exc
+
+
+@router.get("/recordings/{episode_id}", response_model=EmbodimentEpisodeResult)
+def get_episode_recording(episode_id: EpisodeId) -> EmbodimentEpisodeResult:
+    return _recorded_episode(episode_id)
+
+
+@router.post("/recordings/{episode_id}/shadow")
+async def replay_shadow(episode_id: EpisodeId) -> dict:
+    try:
+        return await shadow_mock_episode(_recorded_episode(episode_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

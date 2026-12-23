@@ -48,6 +48,12 @@ _BRIDGE_TOOL_CALLS = [
 ]
 
 
+def scripted_bridge_beam() -> dict:
+    """Return an independent copy of the offline bridge's beam arguments."""
+    args = _BRIDGE_TOOL_CALLS[0]["args"]
+    return {**args, "start": list(args["start"]), "end": list(args["end"])}
+
+
 _CRAWL_TOOL_CALLS = [
     # Legs spawn just below+forward/behind the torso (which sits at [-5, 1.5] —
     # see crawl_challenge.yaml's scaffold); hip joints anchor at the torso's
@@ -292,6 +298,16 @@ def _calls_for_prompt(system: str, user: str) -> list[dict]:
         return _CITY_BUILDER_TOOL_CALLS
     if "city" in prompt or "plaza" in prompt or "park" in prompt:
         return _CITY_TOOL_CALLS
+    if "color routing v2" in prompt:
+        return [
+            _SORTER_TOOL_CALLS[0],
+            {"tool": "add_bin", "args": {**_SORTER_TOOL_CALLS[1]["args"], "position": [1.0, 1.0], "height": 2.0}},
+            {"tool": "add_ramp", "args": {"id": "blue_route", "start": [-1.8, 4.5],
+                                          "end": [0.5, 2.7], "width": 0.15}},
+            {"tool": "add_beam", "args": {"id": "blue_backstop", "start": [1.85, 1.0],
+                                          "end": [1.85, 6.0], "width": 0.18}},
+            {"tool": "run_simulation", "args": {}},
+        ]
     if "sorter" in prompt or "sort " in prompt or "matching bin" in prompt:
         return _SORTER_TOOL_CALLS
     if "crawl" in prompt or "creature" in prompt or "threshold" in prompt:

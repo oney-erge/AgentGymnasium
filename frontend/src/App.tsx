@@ -4,6 +4,8 @@ import { HistoryScreen } from './screens/HistoryScreen'
 import { SetupScreen } from './screens/SetupScreen'
 import { WelcomeScreen } from './screens/WelcomeScreen'
 
+const BridgeComparisonScreen = lazy(() => import('./screens/BridgeComparisonScreen'))
+
 const StudioScreen = lazy(() =>
   import('./screens/StudioScreen').then((module) => ({ default: module.StudioScreen })),
 )
@@ -50,6 +52,7 @@ export default function App() {
       <Suspense fallback={<RouteLoading />}>
         <Routes>
           <Route path="/" element={<WelcomeScreen />} />
+          <Route path="/bridge-comparison" element={<BridgeComparisonScreen />} />
           <Route path="/setup" element={<SetupScreen />} />
           <Route path="/studio/:runId" element={<StudioRoute />} />
           <Route path="/history" element={<HistoryScreen />} />

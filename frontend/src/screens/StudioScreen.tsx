@@ -15,6 +15,7 @@ import { AttemptDiffPanel } from '../components/studio/AttemptDiffPanel'
 import { ModelInspector } from '../components/studio/ModelInspector'
 import { api, ApiError, downloadUrl, wsUrl } from '../api/client'
 import { RunRelaunchActions } from '../components/shared/RunRelaunchActions'
+import { DesignTest } from '../components/studio/DesignTest'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import type {
   AttemptDiff,
@@ -743,7 +744,7 @@ export function StudioScreen() {
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <TopBar projectName={challengeName || 'AgentGymnasium'} status={topBarStatus} />
+      <TopBar projectName={narrow ? 'AgentGymnasium' : challengeName || 'AgentGymnasium'} status={topBarStatus} />
 
       {/* Studio header */}
       <div
@@ -807,12 +808,14 @@ export function StudioScreen() {
           </Link>
         )}
         {baselineMessage && <span style={{ fontSize: 11, color: 'var(--text-2)' }}>{baselineMessage}</span>}
-        <span style={{ marginLeft: 'auto' }}>
-          <RunRelaunchActions runId={activeRunId} compact disabled={!activeRunId} />
-        </span>
-        <span style={{ fontSize: 11, color: 'var(--text-2)' }}>
-          run: {activeRunId ?? '—'}
-        </span>
+        {!narrow && <>
+          <span style={{ marginLeft: 'auto' }}>
+            <RunRelaunchActions runId={activeRunId} compact disabled={!activeRunId} />
+          </span>
+          <span style={{ fontSize: 11, color: 'var(--text-2)' }}>
+            run: {activeRunId ?? '—'}
+          </span>
+        </>}
       </div>
 
       {/* Three-region layout — stacks vertically on narrow widths */}
@@ -828,6 +831,7 @@ export function StudioScreen() {
         {/* Left rail — briefing & agent status */}
         <div
           style={{
+            order: narrow ? 3 : undefined,
             width: narrow ? 'auto' : 280,
             flexShrink: 0,
             borderRight: narrow ? 'none' : '1px solid var(--border)',
@@ -839,6 +843,8 @@ export function StudioScreen() {
             gap: 12,
           }}
         >
+          {narrow && <details><summary>Challenge settings</summary><p>{objective}</p></details>}
+          <div hidden={narrow}>
           <ChallengeBriefing
             challengeName={challengeName}
             objective={objective}
@@ -846,6 +852,7 @@ export function StudioScreen() {
             constraints={briefingConstraints}
             caps={caps}
           />
+          </div>
           <AgentStatusPanel
             agents={agents}
             designByAgent={designByAgent}
@@ -870,15 +877,17 @@ export function StudioScreen() {
         {/* Center — toolbar + world viewport + telemetry */}
         <div
           style={{
-            flex: 1,
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
             // Keep the viewport usable when the layout is stacked vertically.
-            minHeight: narrow ? 460 : undefined,
+            flex: narrow ? '0 0 auto' : 1,
+            minHeight: narrow ? 320 : undefined,
           }}
         >
+          {narrow && <div style={{ padding: '6px 12px', fontSize: 12 }}>{challengeName || 'Replay'}</div>}
           <PlaybackToolbar
+            compact={narrow}
             playing={playing}
             onTogglePlay={handleTogglePlay}
             onStop={handleStop}
@@ -1020,6 +1029,7 @@ export function StudioScreen() {
         {/* Right rail — log, design, replay */}
         <div
           style={{
+            order: narrow ? 2 : undefined,
             width: narrow ? 'auto' : 300,
             flexShrink: 0,
             borderLeft: narrow ? 'none' : '1px solid var(--border)',
@@ -1031,6 +1041,8 @@ export function StudioScreen() {
             gap: 12,
           }}
         >
+          {narrow && <RunRelaunchActions runId={activeRunId} compact disabled={!activeRunId} />}
+          {trace && !running && trace.engine === 'pymunk2d' && <DesignTest key={trace.run_id} runId={trace.run_id} />}
           <AttemptHistory
             attempts={activeAttempts}
             traceByIndex={activeTraceByIndex}
@@ -1042,8 +1054,11 @@ export function StudioScreen() {
             onReplay={(id) => void replayTraceRunId(id)}
           />
           <AttemptDiffPanel diff={latestDiff} attemptIndex={latestAttemptIndex} />
-          <ToolCallLog records={toolLog} onClear={() => setToolLog([])} />
-          <ModelInspector interactions={modelInteractions} />
+          <details open={!narrow}>
+            <summary>Tool calls and model interactions</summary>
+            <ToolCallLog records={toolLog} onClear={() => setToolLog([])} />
+            <ModelInspector interactions={modelInteractions} />
+          </details>
           <DesignSummaryPanel
             summary={designSummary}
             byAgent={cooperative ? ownershipByAgent : null}

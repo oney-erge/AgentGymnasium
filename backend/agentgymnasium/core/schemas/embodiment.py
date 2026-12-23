@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -47,9 +47,11 @@ class EmbodimentObservation(BaseModel):
     battery_fraction: float | None = None
     sensors: dict[str, Any] = Field(default_factory=dict)
     safety_state: SafetyState = SafetyState.disarmed
+    device_safety_state: SafetyState | None = None
 
 
 class EmbodimentAction(BaseModel):
+    action_id: str | None = None
     kind: ActionKind
     target_x: float | None = None
     target_y: float | None = None
@@ -84,6 +86,9 @@ class EmbodimentDevice(BaseModel):
     limits: SafetyLimits
     connected: bool = True
     last_heartbeat_age_s: float | None = None
+    stop_confirmed: bool | None = None
+    stop_reason: str | None = None
+    device_safety_state: SafetyState | None = None
 
 
 class EmbodimentEvent(BaseModel):
@@ -110,9 +115,17 @@ class EmbodimentEpisodeResult(BaseModel):
     provider: str
     model: str
     success: bool
-    score: float
-    final_distance_m: float
+    score: float | None
+    final_distance_m: float | None
+    status: Literal['running', 'finished', 'interrupted'] = 'finished'
+    interrupted_at: float | None = None
+    uncertain_action_id: str | None = None
+    reconciled_action_status: str | None = None
     interactions: list[ModelInteraction] = Field(default_factory=list)
     actions: list[ActionReceipt] = Field(default_factory=list)
     observations: list[EmbodimentObservation] = Field(default_factory=list)
     error: str | None = None
+    interrupted: bool = False
+    tolerance_m: float = 0.15
+    goal: Pose2D | None = None
+    proposed_actions: list[EmbodimentAction] = Field(default_factory=list)

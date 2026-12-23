@@ -232,20 +232,20 @@ def test_sandbox_gives_each_agent_one_trial_without_winner():
 
 def test_ws_streams_events():
     orchestrator.STREAM_DELAY = 0.0
-    client = TestClient(app)
-    resp = client.post("/api/setup/launch", json=_config().model_dump(mode="json"))
-    assert resp.status_code == 200
-    run_id = resp.json()["run_id"]
+    with TestClient(app) as client:
+        resp = client.post("/api/setup/launch", json=_config().model_dump(mode="json"))
+        assert resp.status_code == 200
+        run_id = resp.json()["run_id"]
 
-    with client.websocket_connect(f"/ws/runs/{run_id}") as ws:
-        types: list[str] = []
-        for _ in range(200):
-            event = ws.receive_json()
-            types.append(event["type"])
-            if event["type"] == "run_finished":
-                break
-        assert "run_started" in types
-        assert "run_finished" in types
+        with client.websocket_connect(f"/ws/runs/{run_id}") as ws:
+            types: list[str] = []
+            for _ in range(200):
+                event = ws.receive_json()
+                types.append(event["type"])
+                if event["type"] == "run_finished":
+                    break
+            assert "run_started" in types
+            assert "run_finished" in types
 
 
 def test_design_snapshot_events_stream_in_lockstep_with_tool_calls():

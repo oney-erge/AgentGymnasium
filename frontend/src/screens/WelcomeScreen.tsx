@@ -58,6 +58,7 @@ export function WelcomeScreen() {
             Connect a model when you are ready to try your own agent.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, margin: '22px 0 32px' }}>
+            <Link to="/bridge-comparison" style={{ ...secondary(), background: 'var(--accent)', color: 'var(--on-accent)' }}>Try the bridge comparison</Link>
             <a href="https://raw.githubusercontent.com/oney-erge/AgentGymnasium/main/docs/assets/demo.gif" target="_blank" rel="noreferrer" style={secondary()}>
               Watch recorded example ↗
             </a>

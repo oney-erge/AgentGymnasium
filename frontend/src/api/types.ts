@@ -286,6 +286,8 @@ export interface Frame {
 }
 
 export interface EpisodeTrace {
+  gravity_mps2?: number | null
+  replay_marker?: [number, number]
   version: number
   run_id: string
   attempt_id: string
@@ -332,6 +334,7 @@ export interface RunSummary {
   latency_ms?: number | null
   protocol?: string | null
   benchmark_hash?: string | null
+  case_rank?: number | null
 }
 
 export interface RunConfigResponse {
@@ -416,14 +419,17 @@ export interface ExperimentAggregate {
   model_variant_id: string
   model_label: string
   n: number
+  scheduled: number
+  completed: number
+  failed: number
   successes: number
-  success_rate: number
-  mean_score: number
-  stddev_score: number
+  success_rate: number | null
+  mean_score: number | null
+  stddev_score: number | null
   ci95_low: number | null
   ci95_high: number | null
-  mean_latency_ms: number
-  mean_tokens: number
+  mean_latency_ms: number | null
+  mean_tokens: number | null
 }
 
 export interface ExperimentPairwise {
@@ -435,7 +441,7 @@ export interface ExperimentPairwise {
   wins_a: number
   ties: number
   wins_b: number
-  mean_score_delta: number
+  mean_score_delta: number | null
   ci95_low: number | null
   ci95_high: number | null
 }
@@ -720,6 +726,9 @@ export interface EmbodimentDevice {
   limits: SafetyLimits
   connected: boolean
   last_heartbeat_age_s: number | null
+  stop_confirmed?: boolean | null
+  stop_reason?: string | null
+  device_safety_state?: SafetyState | null
 }
 
 export interface EmbodimentObservation {
@@ -762,10 +771,13 @@ export interface EmbodimentEpisodeResult {
   provider: string
   model: string
   success: boolean
-  score: number
-  final_distance_m: number
+  score: number | null
+  final_distance_m: number | null
   interactions: ModelInteraction[]
   actions: EmbodimentActionReceipt[]
   observations: EmbodimentObservation[]
+  interrupted_at?: number | null
+  interrupted?: boolean
+  tolerance_m?: number
   error?: string | null
 }

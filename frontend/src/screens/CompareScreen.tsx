@@ -7,6 +7,7 @@ import type {
   RunConfigResponse,
   ScoreCard,
 } from '../api/types'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { TopBar } from '../components/shared/TopBar'
 import { WorldView } from '../components/studio/WorldView'
 
@@ -19,6 +20,7 @@ type ComparedRun = {
 }
 
 export function CompareScreen() {
+  const narrow = useMediaQuery('(max-width: 720px)')
   const [params, setParams] = useSearchParams()
   const initial = params.get('runs') ?? ''
   const [runInput, setRunInput] = useState(initial)
@@ -103,8 +105,9 @@ export function CompareScreen() {
     return Math.max(0, low)
   }), [alignment, maxTime, progress, runs])
 
-  const comparisonConditions = runs.map(({ config }) => {
+  const comparisonConditions = runs.map(({ config, trace }) => {
     const world = { ...config.config.world }
+    if (trace.gravity_mps2 != null) world.gravity = trace.gravity_mps2
     delete world.visual_style
     delete world.visual_seed
     delete world.seed
@@ -124,6 +127,7 @@ export function CompareScreen() {
         <input
           value={runInput}
           onChange={(e) => setRunInput(e.target.value)}
+          aria-label="Attempt trace IDs"
           placeholder="trace-run-id-1, trace-run-id-2"
           style={{ flex: 1, ...input() }}
         />
@@ -157,6 +161,7 @@ export function CompareScreen() {
             </label>
             <input
               type="range"
+              aria-label="Comparison replay time"
               min={0}
               max={1000}
               value={Math.round(progress * 1000)}
@@ -178,14 +183,18 @@ export function CompareScreen() {
               flex: 1,
               minHeight: 0,
               display: 'grid',
-              gridTemplateColumns: `repeat(${runs.length}, minmax(280px, 1fr))`,
+              gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : `repeat(${runs.length}, minmax(240px, 1fr))`,
               gap: 10,
               padding: '0 12px 12px',
               overflow: 'auto',
             }}
           >
             {runs.map((run, index) => {
-              const agent = run.config.config.agents?.participants?.[0]
+              const designTest = run.config.provenance?.source === 'design_test'
+              const changes = run.config.provenance?.changes as {
+                gravity_before: number; gravity_after: number; beam_id?: string; beam_length_percent?: number
+              } | undefined
+              const agent = designTest ? undefined : run.config.config.agents?.participants?.[0]
               const usage = run.interactions.reduce(
                 (total, item) => ({
                   input: total.input + item.result.usage.input_tokens,
@@ -197,15 +206,23 @@ export function CompareScreen() {
               return (
                 <section key={run.id} style={panel()}>
                   <div>
-                    <h2 style={{ fontSize: 14 }}>{String.fromCharCode(65 + index)} · {agent?.model ?? run.id}</h2>
+                    <h2 style={{ fontSize: 14 }}>{String.fromCharCode(65 + index)} · {designTest ? 'Saved-design test' : agent?.model ?? run.id}</h2>
                     <p style={muted()}>
-                      {agent?.provider ?? '—'} · provider seed {agent?.provider_seed ?? run.config.config.world.seed ?? '—'} ·{' '}
+                      {designTest ? 'No model call · ' : `${agent?.provider ?? '—'} · provider seed ${agent?.provider_seed ?? '—'} · `}
                       <Link to={`/studio/${run.id}`} style={{ color: 'var(--accent)' }}>open Studio</Link>
                     </p>
                     <p style={muted()}>
                       {run.config.config.scenario.preset} · {run.config.config.world.template} · {run.trace.engine}
+                      {run.trace.gravity_mps2 != null && ` · effective gravity ${run.trace.gravity_mps2} m/s²`}
                       {' '}· {run.trace.frames.at(-1)?.t.toFixed(2) ?? '0.00'} s
                     </p>
+                    <p>{run.score.summary}</p>
+                    {designTest && changes && <p style={muted()}>
+                      {run.trace.gravity_mps2 === changes.gravity_after
+                        ? `Gravity ${changes.gravity_before} → ${changes.gravity_after} m/s²`
+                        : `Requested gravity ${changes.gravity_after} m/s²`}
+                      {changes.beam_id && ` · ${changes.beam_id} at ${changes.beam_length_percent}% of original length`}
+                    </p>}
                   </div>
                   <div style={{ height: 260, borderRadius: 6, overflow: 'hidden' }}>
                     <WorldView trace={run.trace} frameIndex={frameIndices[index] ?? 0} />
@@ -218,6 +235,7 @@ export function CompareScreen() {
                     <Stat label="Model latency" value={`${usage.latency.toFixed(0)}ms`} />
                     <Stat label="Tool protocol" value={run.interactions.some((i) => i.result.native_tool_calls) ? 'Native' : 'Prompt JSON'} />
                   </div>
+                  <details><summary>All recorded metrics</summary>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
                     <tbody>
                       {Object.entries(run.score.metrics).sort().map(([key, value]) => (
@@ -228,6 +246,7 @@ export function CompareScreen() {
                       ))}
                     </tbody>
                   </table>
+                  </details>
                 </section>
               )
             })}

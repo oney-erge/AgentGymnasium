@@ -104,6 +104,7 @@ class Frame(BaseModel):
 
 
 class EpisodeTrace(BaseModel):
+    gravity_mps2: float | None = Field(default=None, exclude_if=lambda value: value is None)
     version: int = 3
     run_id: str
     attempt_id: str = "attempt_001"
@@ -121,3 +122,4 @@ class EpisodeTrace(BaseModel):
     body_meta: dict[str, BodyMeta] = {}
     joints: list[JointMeta] = []
     frames: list[Frame] = []
+    replay_marker: tuple[float, float] | None = Field(default=None, exclude_if=lambda marker: marker is None)

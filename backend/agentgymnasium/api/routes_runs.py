@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from anyio import CapacityLimiter, to_process
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from agentgymnasium.core.schemas.design import DesignSpec
 from agentgymnasium.core.schemas.model import ModelInteraction
@@ -11,10 +12,14 @@ from agentgymnasium.core.schemas.score import ScoreCard
 from agentgymnasium.core.schemas.setup import LaunchConfig, LaunchState, WorldConfig
 from agentgymnasium.core.schemas.toolcall import BuildStepRecord
 from agentgymnasium.core.schemas.trace import EpisodeTrace
+from agentgymnasium.engines.pymunk2d.builder import effective_gravity
+from agentgymnasium.services.design_trials import adjustable_beam_ids, run_saved_design_trial
 from agentgymnasium.services.orchestrator import run_manager
 from agentgymnasium.services.run_service import (
     create_run_from_design,
+    design_tests_for,
     get_build_snapshots,
+    get_design,
     get_launch_config,
     get_launch_provenance,
     get_model_interactions,
@@ -28,6 +33,7 @@ from agentgymnasium.services.run_service import (
 from agentgymnasium.setup.validators import validate_launch_config
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
+_retest_workers = CapacityLimiter(1)
 
 
 class RunSummary(BaseModel):
@@ -50,6 +56,7 @@ class RunSummary(BaseModel):
     latency_ms: float | None = None
     protocol: str | None = None
     benchmark_hash: str | None = None
+    case_rank: int | None = None
 
 
 class CreateRunRequest(BaseModel):
@@ -66,6 +73,36 @@ class RunConfigResponse(BaseModel):
     run_id: str
     config: LaunchConfig
     provenance: dict[str, Any] = {}
+
+
+class DesignTestRequest(BaseModel):
+    gravity: float | None = Field(default=None, ge=-20, le=-1)
+    beam_id: str | None = None
+    length_percent: float = Field(default=100, ge=25, le=100)
+
+
+@router.get("/{run_id}/test-design")
+def design_test_options(run_id: str) -> dict:
+    design = get_design(run_id)
+    config = get_launch_config(run_id)
+    if design is None or config is None or config.world.engine.value != "pymunk2d":
+        raise HTTPException(status_code=404, detail="No saved Pymunk 2D design is available.")
+    return {"gravity": effective_gravity(design, config.world), "beams": adjustable_beam_ids(design),
+            "retests": design_tests_for(run_id)}
+
+
+@router.post("/{run_id}/test-design", response_model=CreateRunResponse)
+async def run_design_test(run_id: str, request: DesignTestRequest) -> CreateRunResponse:
+    try:
+        trial_id = await to_process.run_sync(
+            run_saved_design_trial, run_id, request.gravity, request.beam_id, request.length_percent,
+            limiter=_retest_workers,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return CreateRunResponse(run_id=trial_id)
 
 
 class RelaunchRunRequest(BaseModel):
@@ -103,7 +140,7 @@ def _deep_merge(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.post("", response_model=CreateRunResponse)
-async def create_run(request: CreateRunRequest | None = None) -> CreateRunResponse:
+def create_run(request: CreateRunRequest | None = None) -> CreateRunResponse:
     req = request or CreateRunRequest()
     design = req.design or hardcoded_demo_design()
     world = req.world or _default_world()

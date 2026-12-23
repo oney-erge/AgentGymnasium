@@ -910,6 +910,11 @@ export class TraceRenderer extends Phaser.Scene {
       TraceRenderer.px,
       this.engineeringMode,
     )
+    if (trace.replay_marker) {
+      const { sx, sy } = TraceRenderer.px(...trace.replay_marker)
+      this.effectLayer.lineStyle(2, 0xffdc73, 1)
+      this.effectLayer.strokeCircle(sx, sy, 7)
+    }
     if (this.engineeringMode) this.drawSideEngineeringOverlay(frame)
   }
 

@@ -27,17 +27,19 @@ class MockRoverAdapter(EmbodimentAdapter):
         self._pose = Pose2D()
         self._velocity = Velocity2D()
         self._sequence = 0
+        self._latched = False
+        self._last_action_id: str | None = None
 
     def _observation(self) -> EmbodimentObservation:
         return EmbodimentObservation(
             device_id=self.id,
             timestamp=time.time(),
             sequence=self._sequence,
-            pose=self._pose.model_copy(deep=True),
+            pose=Pose2D(x=self._pose.x, y=self._pose.y, heading_rad=self._pose.heading_rad),
             velocity=self._velocity.model_copy(deep=True),
             battery_fraction=1.0,
             sensors={"front_range_m": 10.0, "adapter": self.adapter_name},
-            safety_state=SafetyState.disarmed,
+            safety_state=SafetyState.emergency_stopped if self._latched else SafetyState.disarmed,
         )
 
     async def reset(self) -> EmbodimentObservation:
@@ -50,6 +52,9 @@ class MockRoverAdapter(EmbodimentAdapter):
         return self._observation()
 
     async def execute(self, action: EmbodimentAction) -> EmbodimentObservation:
+        if self._latched:
+            raise ValueError("Mock device stop is latched.")
+        self._last_action_id = action.action_id
         self._sequence += 1
         if action.kind == ActionKind.stop:
             self._velocity = Velocity2D()
@@ -77,7 +82,15 @@ class MockRoverAdapter(EmbodimentAdapter):
         )
         return self._observation()
 
+    async def action_status(self, action_id: str) -> str:
+        return "completed" if action_id == self._last_action_id else "unknown"
+
+    async def clear_stop(self) -> None:
+        self._latched = False
+        self._sequence += 1
+
     async def emergency_stop(self) -> None:
+        self._latched = True
         self._velocity = Velocity2D()
         self._sequence += 1
 
