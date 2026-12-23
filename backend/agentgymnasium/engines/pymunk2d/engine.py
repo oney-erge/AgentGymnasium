@@ -106,12 +106,18 @@ class Pymunk2DEngine(EngineAdapter):
         body_id_by_object = {id(body): body_id for body_id, body in bodies.items()}
         body_id_by_object[id(space.static_body)] = GROUND_ID
 
-        def collision_pair(arbiter) -> tuple[str, str]:
-            names = [body_id_by_object.get(id(shape.body), GROUND_ID) for shape in arbiter.shapes]
-            return tuple(sorted((names[0], names[1])))
+        def touching(arbiter) -> tuple[str, str]:
+            """Names of the two bodies, in the arbiter's own order (its normal points a -> b)."""
+            # ``arbiter.shapes`` allocates on every read, so read it once per call.
+            shape_a, shape_b = arbiter.shapes
+            return (
+                body_id_by_object.get(id(shape_a.body), GROUND_ID),
+                body_id_by_object.get(id(shape_b.body), GROUND_ID),
+            )
 
         def on_contact_started(arbiter, _space, _data) -> bool:
-            pair = collision_pair(arbiter)
+            a, b = touching(arbiter)
+            pair = (a, b) if a <= b else (b, a)
             if pair not in seen_contacts and total_steps > 0:
                 seen_contacts.add(pair)
                 pending_events.append(
@@ -127,21 +133,26 @@ class Pymunk2DEngine(EngineAdapter):
         peak_force: dict[str, float] = {}
 
         def on_contact_solved(arbiter, _space, _data) -> None:
-            pair = collision_pair(arbiter)
-            impulse = float(arbiter.total_impulse.length)
+            # Runs for every contact on every physics step: keep it cheap.
+            a, b = touching(arbiter)
+            impulse = arbiter.total_impulse.length
             force = impulse / dt if dt > 0 else 0.0
-            for name in pair:
-                if name != GROUND_ID and force > peak_force.get(name, 0.0):
-                    peak_force[name] = force
-            # Pymunk's normal points from shape A to shape B. Positive upward
-            # impulse on the crate indicates contact that can support it.
-            if payload_ids and impulse > 0:
-                for index, shape in enumerate(arbiter.shapes):
-                    body_id = body_id_by_object.get(id(shape.body))
-                    if body_id in payload_ids and arbiter.normal.y * (2 * index - 1) > 0.25:
-                        other = arbiter.shapes[1 - index]
-                        support_contacts[body_id] = body_id_by_object.get(id(other.body), GROUND_ID)
-            if impulse < 40 or pair in stressed_pairs or total_steps <= 0:
+            first, second = (a, b) if a <= b else (b, a)
+            if first != GROUND_ID and force > peak_force.get(first, 0.0):
+                peak_force[first] = force
+            if second != GROUND_ID and force > peak_force.get(second, 0.0):
+                peak_force[second] = force
+            # Positive upward impulse on the crate indicates contact that can support it.
+            if payload_ids and impulse > 0 and (a in payload_ids or b in payload_ids):
+                up = arbiter.normal.y
+                if a in payload_ids and -up > 0.25:
+                    support_contacts[a] = b
+                if b in payload_ids and up > 0.25:
+                    support_contacts[b] = a
+            if impulse < 40 or total_steps <= 0:
+                return
+            pair = (first, second)
+            if pair in stressed_pairs:
                 return
             stressed_pairs.add(pair)
             body_id = next((name for name in pair if name != GROUND_ID), pair[0])
@@ -182,8 +193,7 @@ class Pymunk2DEngine(EngineAdapter):
                 if spec.static:
                     continue
                 body = bodies[spec.id]
-                x = float(body.position.x)
-                y = float(body.position.y)
+                x, y = body.position
                 for goal in goal_specs:
                     key = (spec.id, goal.id)
                     if key in seen_goals:
@@ -269,11 +279,8 @@ class Pymunk2DEngine(EngineAdapter):
             frame_bodies: dict[str, FrameBody] = {}
             for bid in dynamic_ids:
                 body = bodies[bid]
-                frame_bodies[bid] = FrameBody(
-                    x=float(body.position.x),
-                    y=float(body.position.y),
-                    angle=float(body.angle),
-                )
+                x, y = body.position
+                frame_bodies[bid] = FrameBody(x=x, y=y, angle=body.angle)
             loads = {
                 bid: round(min(1.0, force / LOAD_FULL_N), 3)
                 for bid, force in peak_force.items()

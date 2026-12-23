@@ -100,7 +100,8 @@ before upgrading an existing installation.
 | [Experiments](docs/EXPERIMENTS.md) | Reproducible model matrices, statistics, and artifacts |
 | [Embodiment](docs/EMBODIMENT.md) | Mock and ROS 2 adapters, safety state, and gateway contract |
 | [Examples](docs/examples/) | Exported reports and scorecards |
-| [Portable preview notes](docs/RELEASING.md) | Preview assembly and limitations |
-| [Known gaps](docs/remaining_gaps.md) | Current limitations and deferred work |
+| [Releasing](docs/RELEASING.md) | How a version is released, and the earlier Windows previews |
+| [Roadmap](ROADMAP.md) | Direction, next work and known limits |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
 Apache-2.0. Built by [Oney Erge](https://oneyerge.com).

@@ -1,6 +1,6 @@
 [project]
 name = "agentgymnasium"
-version = "0.1.2"
+version = "0.2.0"
 description = "A local workbench where physics checks what an AI agent built"
 readme = "README.md"
 license = "Apache-2.0"

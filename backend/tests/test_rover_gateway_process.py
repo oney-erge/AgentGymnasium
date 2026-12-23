@@ -71,7 +71,7 @@ async def test_gateway_reconciles_disconnected_command(fault):
     process.start()
     writer.close()
     try:
-        assert await asyncio.to_thread(reader.poll, 10)
+        assert await asyncio.to_thread(reader.poll, 60)  # process start is slow on a busy machine
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
             adapter = ROS2GatewayAdapter(device_id="bench", label="Bench", base_url=f"http://127.0.0.1:{reader.recv()}",
                                          client=client, mode=EnvironmentMode.hardware_in_the_loop, control_token="mock")

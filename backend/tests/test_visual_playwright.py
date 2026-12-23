@@ -223,7 +223,7 @@ def test_physical_workspace_has_instrumented_visual_artifact(
 # These drive a verified solution to a challenge to its final frame and
 # screenshot the canvas — the images a reviewer (human or an agent with vision)
 # reads to judge "does this actually look like a bridge/city/sorted balls?"
-# rather than trusting the score alone. See docs/CHALLENGE_OVERHAUL_PLAN.md.
+# rather than trusting the score alone.
 
 GOLDEN_DESIGNS = {
     "bridge-builder": bridge_builder_golden,

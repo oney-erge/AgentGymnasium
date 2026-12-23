@@ -115,8 +115,8 @@ def test_create_body_kind_flows_through():
 
 def test_create_body_clamps_embedded_dynamic_position():
     # A dynamic 1x1 box at the schema-default position [0, 0] is half-submerged
-    # in the ground (y=0 line) and can tunnel through it forever (see E5 in
-    # remaining_gaps.md). It must be clamped to rest at/above the surface.
+    # in the ground (y=0 line) and can tunnel through it forever. It must be
+    # clamped to rest at/above the surface.
     design = DesignSpec()
     result = apply_tool_call(
         design,

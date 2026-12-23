@@ -209,13 +209,15 @@ The legacy energy metric sums travel along the two axes in meters.
 
 ## Starter physics cases
 
-The experimental `starter-physics-v1` pack contains bridge and sorter cases at
-three fixed gravity values and a separate `sorter-color-v2` case at standard gravity. The home screen can run each case with the scripted
+The experimental `starter-physics-v2` pack contains bridge and sorter cases at
+three fixed gravity values. The home screen can run each case with the scripted
 mock provider or open its configuration for a model. These are documented
 physical instances, not validated reference solutions or a general leaderboard.
 Each case uses one attempt, a 60-second simulation budget, and the default tools
 except `set_gravity`, so the agent cannot change the case gravity through that
-tool. The original sorter passes at 50% containment. The strict case requires both original payloads inside matching bins on their marked pads, with the blue payload routed from its release point. One match earns 50 points and both matches earn 100. Launch configuration and the fingerprint are saved with each run.
+tool. The sorter's bins are placed by the challenge, and it passes only when both
+balls end in their matching bin. Launch configuration and the fingerprint are saved
+with each run. Scores from the `v1` pack are not comparable: the rules changed.
 
 `GET /api/challenge-pack` lists the cases and `GET /api/challenge-pack/{case_id}`
 returns the resolved starting configuration. You can save the returned JSON and
@@ -231,17 +233,17 @@ not an established solution. To collect evidence for each case, first start the
 local server, then run the following from the repository root:
 
 ```bash
-mkdir -p runs/starter-reference-v1
+mkdir -p runs/starter-reference-v2
 for case in bridge_builder-light bridge_builder-standard bridge_builder-strong \
-            sorter-light sorter-standard sorter-strong sorter-color-v2; do
+            sorter-light sorter-standard sorter-strong; do
   curl -fsS "http://127.0.0.1:8765/api/challenge-pack/$case" \
-    -o "runs/starter-reference-v1/$case.json"
-  uv run agentgymnasium run --config "runs/starter-reference-v1/$case.json" --seed 7 \
-    > "runs/starter-reference-v1/$case-result.json"
+    -o "runs/starter-reference-v2/$case.json"
+  uv run agentgymnasium run --config "runs/starter-reference-v2/$case.json" --seed 7 \
+    > "runs/starter-reference-v2/$case-result.json"
 done
 ```
 
-The script requests the built-in mock provider and runs seven simulations; it is
+The script requests the built-in mock provider and runs six simulations; it is
 not a model evaluation. Retain each resolved configuration, run output, saved
 trace, scorecard, tool calls, source revision, Python and physics-engine versions,
 and benchmark fingerprint. Inspect the replay and tool errors as well as the

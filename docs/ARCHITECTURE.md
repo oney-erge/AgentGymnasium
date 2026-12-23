@@ -43,11 +43,12 @@ flowchart TD
 | Layer | Path | Responsibility |
 | --- | --- | --- |
 | Schemas | `backend/agentgymnasium/core/schemas` | Pydantic v2 models for launches, models, experiments, designs, traces, scores, tools, and embodiment. |
-| Tools | `backend/agentgymnasium/tools` | Registry of 24 tools + the single `apply_tool_call` mutation chokepoint. |
+| Tools | `backend/agentgymnasium/tools` | Registry of 19 tools + the single `apply_tool_call` mutation chokepoint. |
+| MCP | `backend/agentgymnasium/mcp_server.py`, `services/evaluate.py` | The challenges as MCP tools for an outside agent, with the same rules and scoring as a launched run. |
 | Engines | `backend/agentgymnasium/engines` | `EngineAdapter` base + Pymunk2D engine producing engine-neutral traces. |
 | Agents | `backend/agentgymnasium/agents` | Providers (mock / localdeploy / OpenAI-compatible / manual), prompts, and the attempt runner. |
 | Services | `backend/agentgymnasium/services` | Run/experiment orchestration, scoring, presets, durable storage, exports, embodiment supervision and episodes. |
-| API | `backend/agentgymnasium/api` | Routers for setup, tools, presets, runs, experiments, embodiments, exports, and WebSocket. |
+| API | `backend/agentgymnasium/api` | Routers for setup, tools, presets, runs, experiments, embodiments, exports, and WebSocket. `security.py` refuses other host names and changes sent from other sites; typed API keys stay in memory (`services/api_keys.py`). |
 | Renderer | `frontend/src/phaser` | Side-view + isometric Phaser visual system that consumes **only** `EpisodeTrace`; deterministic themes, semantic props, joints, effects, beauty/engineering overlays. |
 | Screens | `frontend/src/screens` | Setup, Studio, History, Experiments, Compare, Physical Lab, and the deterministic Visual Catalog. |
 
@@ -102,27 +103,24 @@ consume the same record.
 
 ## Tools
 
-24 tools across five categories, gated per run by `LaunchConfig.tools.enabled`.
-Each tool declares an honest **status** so the UI and the chokepoint never imply
-behavior that isn't there:
+19 tools across five categories, gated per run by `LaunchConfig.tools.enabled`.
+Each tool is either **implemented** (changes the design) or **inspection**
+(read-only). A challenge can withhold tools (`forbidden_tools` in its preset); they
+are never offered to the agent and the Setup screen strikes them through.
 
-- **implemented** — mutates the design and takes real effect.
-- **inspection** — read-only / informational; legitimately does not mutate.
-- **experimental** — not yet implemented; **off by default**, badged in the UI,
-  and **rejected** at the chokepoint with a clear message if called (never a
-  silent no-op success).
-
-| Category | Tools (status) | On by default |
-| --- | --- | --- |
-| building | all 7 implemented: `create_body`, `add_joint`, `add_motor`, `add_beam`, `add_ramp`, `add_ball`, `add_bin` | 7 / 7 |
-| sensors_control | `get_state` (inspection); `add_sensor`, `set_controller` (experimental) | 1 / 3 |
-| physics_materials | `set_material`, `set_friction`, `set_density`, `set_gravity` (implemented); `set_collision_group` (experimental) | 2 / 5 |
-| simulation_inspection | all inspection: `run_simulation`, `inspect_score`, `inspect_failure_events`, `compare_attempts` | 3 / 4 |
-| evolution_utilities | `name_design` (implemented); `save_best_design`, `export_design` (inspection); `mutate_design`, `repair_invalid_design` (experimental) | 2 / 5 |
+| Category | Tools |
+| --- | --- |
+| building | `create_body`, `add_joint`, `add_motor`, `add_beam`, `add_ramp`, `add_ball`, `add_bin` |
+| sensors_control | `get_state` (inspection) |
+| physics_materials | `set_material`, `set_friction`, `set_density`, `set_gravity` |
+| simulation_inspection | all inspection: `run_simulation`, `inspect_score`, `inspect_failure_events`, `compare_attempts` |
+| evolution_utilities | `name_design`; `save_best_design`, `export_design` (inspection) |
 
 Each tool has a JSON-schema `input_schema`; `apply_tool_call` enforces required
 fields, types, enums, numeric bounds, finiteness, and array lengths before
-mutating the design.
+mutating the design. It also keeps joints where the parts meet (1 m for a pivot,
+2 m for a spring or slide) and refuses to change objects the challenge placed
+(a creature's torso excepted).
 
 ### Constraint honesty
 
@@ -143,18 +141,24 @@ reward** maps that to `(score_total, success, summary)`:
 | Reward | Used by | Idea |
 | --- | --- | --- |
 | `bridge_transport` | Bridge Builder | Goal progress + reaching the goal zone + stability − falls − excess-part penalty. |
-| `crawl_locomotion` | Crawl | Net forward travel + crossing the threshold line − falls (no part bonus → favours motion). |
-| `sorting_accuracy` | Starter sorter | Passes at 50% matching, or 50% containment when the bins have no color labels. |
-| `color_routing_v2` | Color routing | Awards 50 points for each original ball in its matching bin over the marked pad. Both matches pass. |
+| `crawl_locomotion` | Crawl | Progress to the threshold line and crossing it, minus falls; 100 at most. |
+| `sorting_accuracy` | Sorter | Share of balls in their matching bin; passes only when all are. |
 | `city_score` | Tiny City | Structure count + spread + nearest-neighbour spacing (livability) + stability. |
 | `distance_plus_stability` | (legacy) | Horizontal travel + stability − falls. |
 | `default` | baseline | Distance-only fallback. |
 
 Rewards are pure functions registered in a `REWARDS` dict, so adding one is a
-single function plus a name — no engine or renderer changes. A challenge preset's
-`goal` params (e.g. `goal_x`, `threshold_x`, `min_spacing`) are injected into the
+single function plus a name — no engine or renderer changes. `REWARD_RULES` says
+in words how each one counts, for agents that connect over MCP. A challenge preset's
+`goal` params (e.g. `goal_x`, `threshold_x`, `subject`, `rules`) are injected into the
 design metadata at scoring time, so rewards can be goal-aware without the engine or
 renderer knowing about challenges.
+
+The `rules` decide what counts at all. `subject` names the object that is scored, so
+a second object cannot stand in for it. `no_loose_parts` requires everything that
+moves to be joined to something fixed. `creature_only` requires a motor-driven
+creature that is not joined to the scenery. A design that breaks a rule scores 0.
+Each known way of cheating is a test in `backend/tests/test_challenge_rules.py`.
 
 ## Multi-agent modes
 
@@ -199,14 +203,16 @@ rejected, no-op, and synthetic repair-pass steps each carry mutation metadata an
 an un-simulated one-frame trace. `GET /api/runs/{run_id}/snapshots` returns those
 steps for historical Studio replay; older runs without the file return `[]`.
 
+`runs/` is the data folder: `AGENTGYMNASIUM_DATA_DIR` if set, the checkout's `runs/`
+when started from one, and a per-user folder otherwise (`core/paths.py`).
+
 **SQLite** (`runs/agentgymnasium.db`) write-throughs the trace, score, and design for
 every run plus a queryable `run_meta` row (challenge, mode, reward, score, success,
 artifact dir, timestamp). `get_trace/score/design` fall back to the DB when a run is
 evicted from memory, and the last ~200 runs reload on startup — so replay, run
 **history** (`GET /api/runs/history`) and **leaderboards**
 (`GET /api/runs/leaderboard?challenge=…`) survive a restart. Access is guarded by a
-process lock; conversion to async `aiosqlite` is a possible follow-up (the sync
-layer is simpler and test-friendly today).
+process lock.
 
 ## Determinism
 
@@ -216,9 +222,8 @@ fast and deterministic.
 
 ## See also
 
-- [`remaining_gaps.md`](remaining_gaps.md) — current backlog and deferred items.
+- [`../ROADMAP.md`](../ROADMAP.md) — what comes next and what is not planned.
+- [`../CHANGELOG.md`](../CHANGELOG.md) — what changed in each version.
 - [`EXPERIMENTS.md`](EXPERIMENTS.md) — reproducible model matrices and statistics.
 - [`EMBODIMENT.md`](EMBODIMENT.md) — physical safety and ROS 2 gateway contract.
-- [`IMPROVEMENTS.md`](IMPROVEMENTS.md) — review notes, shipped improvements, and roadmap.
-- [`archive/`](archive/) — historical product plan, build guide, and early gap analysis.
 - [`examples/`](examples/) — a real generated run report + scorecard.
