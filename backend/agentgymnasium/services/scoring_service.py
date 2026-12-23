@@ -391,12 +391,16 @@ def _reward_bridge_transport(m: dict[str, float]) -> tuple[float, bool, str]:
     part_penalty = max(0.0, parts - 12.0) * 2.0
     score = progress * 50.0 + reached * 30.0 + stability * 10.0 - falls * 10.0 - part_penalty
     success = reached >= 1.0 and falls == 0
-    summary = (
-        f"{'Reached goal' if reached else f'{progress:.0%} to goal'}; "
-        f"stability {stability:.2f}, "
-        f"{f'fell into the ravine {int(falls)}x' if falls else 'no falls'}, "
-        f"{int(parts)} parts."
+    goal_time = m.get("goal_time_s")
+    fall_time = m.get("first_fall_s")
+    outcome = f"Crate reached the goal at {goal_time:.1f} s" if success and goal_time is not None else (
+        "Crate reached the goal" if success else f"Crate made {progress:.0%} progress"
     )
+    if falls:
+        outcome += f". Fell at {fall_time:.2f} s" if fall_time is not None else ". Crate fell"
+    else:
+        outcome += ". No falls"
+    summary = f"{outcome}. {int(parts)} built {'part' if parts == 1 else 'parts'}."
     return score, success, summary
 
 
@@ -431,7 +435,7 @@ def _reward_sorting_accuracy(m: dict[str, float]) -> tuple[float, bool, str]:
         return (
             stability * 30.0,
             False,
-            f"No bins placed — cannot score sorting. Stability proxy: {stability:.2f}.",
+            "No bins were placed." if bins_count <= 0 else "No items were available to sort.",
         )
 
     # True object-class-to-bin matching when bins declare an accepted class;
@@ -450,9 +454,37 @@ def _reward_sorting_accuracy(m: dict[str, float]) -> tuple[float, bool, str]:
         success = accuracy >= 0.5
         summary = (
             f"{int(bins_in_target)}/{int(dynamic)} items landed in a bin "
-            f"({accuracy:.0%} containment, stability {stability:.2f})."
+            f"({accuracy:.0%} containment)."
         )
-    return score, success, summary
+    return score, success, summary + " Starter pass threshold: 50%."
+
+
+def _routing_metrics(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]:
+    """Version 2 scores the original payloads at fixed destinations."""
+    targets = (("ball_red", "red", -3.0), ("ball_blue", "blue", 1.0))
+    final = trace.frames[-1].bodies if trace.frames else {}
+    contained = matched = 0
+    for body_id, color, pad_x in targets:
+        ball = final.get(body_id)
+        if ball is None:
+            continue
+        bins = [
+            b for b in design.metadata.get("bins", [])
+            if abs(ball.x - b["x"]) <= b["width"] / 2 and abs(ball.y - b["y"]) <= b["height"] / 2
+        ]
+        contained += bool(bins)
+        matched += abs(ball.x - pad_x) <= 1 and any(
+            b.get("accepts") == color and abs(b["x"] - pad_x) <= 0.5 for b in bins
+        )
+    return {"sortable_items": float(len(targets)), "bins_in_target": float(contained), "bins_correct": float(matched)}
+
+
+def _reward_color_routing(m: dict[str, float]) -> tuple[float, bool, str]:
+    matched = int(m["bins_correct"])
+    total = int(m["sortable_items"])
+    contained = int(m["bins_in_target"])
+    return (100 * matched / total, matched == total,
+            f"{matched}/{total} balls in matching bins on their pads. {contained}/{total} contained. Both matches required.")
 
 
 def _reward_city_score(m: dict[str, float]) -> tuple[float, bool, str]:
@@ -601,6 +633,7 @@ REWARDS: dict[str, Callable[[dict[str, float]], tuple[float, bool, str]]] = {
     "bridge_transport": _reward_bridge_transport,
     "crawl_locomotion": _reward_crawl_locomotion,
     "sorting_accuracy": _reward_sorting_accuracy,
+    "color_routing_v2": _reward_color_routing,
     "city_score": _reward_city_score,
     "city_planning": _reward_city_planning,
     "boomtown": _reward_boomtown,
@@ -636,8 +669,68 @@ def _city_improvement_hint(metrics: dict[str, float]) -> str:
     return "Solid city — iterate on zoning mix and green space."
 
 
-def _improvement_hint(metrics: dict[str, float]) -> str:
+def _bridge_evidence(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]:
+    payload = _primary_body_id(trace, design)
+    if not payload:
+        return {}
+    goal = design.metadata.get("challenge", {}).get("goal_x")
+    if not isinstance(goal, (float, int)):
+        return {}
+    evidence: dict[str, float] = {}
+    agent_segments = [body for body in _agent_bodies(design) if body.kind == "beam" and body.size]
+    by_id = {body.id: body for body in agent_segments}
+    deck = None
+    for frame in trace.frames:
+        position = frame.bodies.get(payload)
+        if position is None:
+            continue
+        if position.y < (trace.kill_y if trace.kill_y is not None else _FALL_Y_THRESHOLD):
+            evidence["first_fall_s"] = frame.t
+            break
+        for event in frame.events:
+            if event.get("body_id") != payload:
+                continue
+            if event["type"] == "goal_reached":
+                evidence.setdefault("goal_time_s", frame.t)
+            if event["type"] == "payload_supported":
+                evidence.update(last_supported_x_m=position.x, last_supported_y_m=position.y)
+                deck = by_id.get(event.get("support_id")) or deck
+    if deck is not None:
+        direction = 1 if goal >= deck.position[0] else -1
+        dx = math.cos(deck.angle) * deck.size[0] / 2
+        dy = math.sin(deck.angle) * deck.size[0] / 2
+        sign = direction if dx >= 0 else -direction
+        evidence.update(deck_end_x_m=deck.position[0] + sign * dx, deck_end_y_m=deck.position[1] + sign * dy)
+    return evidence
+
+
+def _improvement_hint(metrics: dict[str, float], reward: str = "", success: bool = False) -> str:
     """Short, deterministic "why it failed / how to improve" derived from metrics."""
+    if reward == "color_routing_v2":
+        return ("Both balls reached their matching pads." if success else
+                "Check bin labels and centers, then guide the blue ball from its drop point to the blue pad.")
+    if reward == "sorting_accuracy":
+        total = int(metrics.get("sortable_items", 0))
+        key = "bins_correct" if metrics.get("bins_matchable") else "bins_in_target"
+        correct = int(metrics.get(key, 0))
+        if total and correct == total:
+            if not metrics.get("bins_matchable"):
+                return "All items were contained. Assign accepted colors to measure matching."
+            return "Every item ended in the expected bin. Retest the same design under a different condition."
+        if not metrics.get("bins_count"):
+            return "Place bins for the item classes, then guide each item into its bin."
+        return "Inspect the items outside their intended bins and adjust the chute or bin placement."
+    if reward == "bridge_transport":
+        if success:
+            return "Retest the same deck under a different condition to see whether the crossing holds."
+        if "first_fall_s" in metrics:
+            hint = f"The crate fell at {metrics['first_fall_s']:.2f} s."
+            if "last_supported_x_m" in metrics:
+                hint += f" Last supported crate position: ({metrics['last_supported_x_m']:.2f}, {metrics['last_supported_y_m']:.2f}) m."
+            if "deck_end_x_m" in metrics:
+                hint += f" Deck endpoint toward the goal: ({metrics['deck_end_x_m']:.2f}, {metrics['deck_end_y_m']:.2f}) m."
+            return hint + " Inspect the transition to the next support."
+        return "Follow the crate in the replay and check where its path stops short of the goal."
     if "population" in metrics:
         return _city_improvement_hint(metrics)
     parts = metrics.get("parts_used", 0.0)
@@ -653,6 +746,21 @@ def _improvement_hint(metrics: dict[str, float]) -> str:
     if distance < _SHORT_DISTANCE_TARGET:
         return "Stable but short — add propulsion or extend reach."
     return "Solid attempt — iterate on the best design."
+
+
+TASK_DESCRIPTION_REWARDS = {"bridge_transport", "sorting_accuracy"}
+
+
+def refresh_task_description(card: ScoreCard) -> ScoreCard:
+    """Keep legacy scores and constraint failures while refreshing their descriptions."""
+    if card.reward not in TASK_DESCRIPTION_REWARDS or "duration_s" not in card.metrics:
+        return card
+    _, _, summary = REWARDS[card.reward](card.metrics)
+    _, separator, constraint = card.summary.partition(" Constraint failure: ")
+    return card.model_copy(update={
+        "summary": summary + separator + constraint,
+        "improvement_hint": card.improvement_hint if separator else _improvement_hint(card.metrics, card.reward, card.success),
+    })
 
 
 def score_attempt(
@@ -690,6 +798,10 @@ def score_attempt(
         else compute_metrics(trace, design)
     )
 
+    if reward_name == "color_routing_v2":
+        metrics.update(_routing_metrics(trace, design))
+    if reward_name == 'bridge_transport':
+        metrics.update(_bridge_evidence(trace, design))
     reward_fn = REWARDS[reward_name]
     score_total, success, summary = reward_fn(metrics)
 
@@ -706,5 +818,5 @@ def score_attempt(
         failure_events=failure_events,
         summary=summary,
         reward=reward_name,
-        improvement_hint=_improvement_hint(metrics),
+        improvement_hint=_improvement_hint(metrics, reward_name, success),
     )

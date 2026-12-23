@@ -54,7 +54,7 @@ export function ReplayTimeline({
     : []
   const eventLabels: Record<string, string> = {
     contact_started: 'First contact',
-    structure_stressed: 'Stress detected',
+    structure_stressed: 'High contact load',
     body_destroyed: 'Body lost',
     goal_reached: 'Goal reached',
     object_sorted: 'Object sorted',
@@ -136,6 +136,7 @@ export function ReplayTimeline({
 
           <input
             type="range"
+            aria-label="Replay time"
             min={0}
             max={max}
             step={1}

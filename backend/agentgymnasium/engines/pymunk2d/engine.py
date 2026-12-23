@@ -56,6 +56,7 @@ class Pymunk2DEngine(EngineAdapter):
             visual_style=getattr(world.visual_style, "value", str(world.visual_style)),
             visual_seed=world.resolved_visual_seed or 0,
             dt=dt,
+            gravity_mps2=float(space.gravity.y),
             kill_y=design.metadata.get("kill_y"),
             world_static=self._build_static(design, world),
             body_meta={
@@ -94,6 +95,9 @@ class Pymunk2DEngine(EngineAdapter):
         )
 
         pending_events: list[dict] = []
+        goal_x = design.metadata.get("challenge", {}).get("goal_x")
+        payload_ids = {b.id for b in design.bodies if not b.static and b.kind == "crate" and goal_x is not None}
+        support_contacts: dict[str, str] = {}
         seen_contacts: set[tuple[str, str]] = set()
         stressed_pairs: set[tuple[str, str]] = set()
         body_id_by_object = {id(body): body_id for body_id, body in bodies.items()}
@@ -126,6 +130,14 @@ class Pymunk2DEngine(EngineAdapter):
             for name in pair:
                 if name != GROUND_ID and force > peak_force.get(name, 0.0):
                     peak_force[name] = force
+            # Pymunk's normal points from shape A to shape B. Positive upward
+            # impulse on the crate indicates contact that can support it.
+            if payload_ids and impulse > 0:
+                for index, shape in enumerate(arbiter.shapes):
+                    body_id = body_id_by_object.get(id(shape.body))
+                    if body_id in payload_ids and arbiter.normal.y * (2 * index - 1) > 0.25:
+                        other = arbiter.shapes[1 - index]
+                        support_contacts[body_id] = body_id_by_object.get(id(other.body), GROUND_ID)
             if impulse < 40 or pair in stressed_pairs or total_steps <= 0:
                 return
             stressed_pairs.add(pair)
@@ -265,6 +277,11 @@ class Pymunk2DEngine(EngineAdapter):
                 if force >= _LOAD_SHOWN * LOAD_FULL_N
             }
             peak_force.clear()
+            events = [*(events or []), *(
+                {"type": "payload_supported", "body_id": body_id, "support_id": support_id}
+                for body_id, support_id in support_contacts.items()
+            )]
+            support_contacts.clear()
             trace.frames.append(
                 Frame(t=step * dt, bodies=frame_bodies, events=events or [], loads=loads)
             )

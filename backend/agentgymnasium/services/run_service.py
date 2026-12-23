@@ -20,7 +20,8 @@ from agentgymnasium.core.schemas.setup import LaunchConfig, WorldConfig
 from agentgymnasium.core.schemas.toolcall import BuildStepRecord
 from agentgymnasium.core.schemas.trace import EpisodeTrace
 from agentgymnasium.engines import get_engine
-from agentgymnasium.services.scoring_service import score_attempt
+from agentgymnasium.engines.pymunk2d.builder import effective_gravity
+from agentgymnasium.services.scoring_service import refresh_task_description, score_attempt
 
 logger = logging.getLogger(__name__)
 
@@ -602,27 +603,42 @@ def list_runs(limit: int = 50) -> list[dict]:
 
 
 def leaderboard(challenge: str | None = None, limit: int = 10) -> list[dict]:
-    """Top launches by best score, optionally filtered to one challenge."""
+    """Rank agent launches within each challenge and case fingerprint."""
     if not _DB_PATH.exists():
         return []
-    query = (
-        f"SELECT * FROM ({_RUN_GROUPS_CTE}) "
-        "WHERE _rn = 1 AND score_total IS NOT NULL"
-    )
+    query = f"""
+        SELECT * FROM (
+            SELECT launches.*,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY challenge, benchmark_hash
+                       ORDER BY score_total DESC, _rowid DESC
+                   ) AS case_rank
+            FROM ({_RUN_GROUPS_CTE}) AS launches
+            WHERE _rn = 1 AND score_total IS NOT NULL AND challenge IS NOT NULL
+                  AND mode IN ('single', 'competitive', 'cooperative', 'relay', 'sandbox')
+    """
     params: list[object] = []
     if challenge:
         query += " AND challenge = ?"
         params.append(challenge)
-    else:
-        # Exclude demo / ad-hoc runs (no challenge) from the global leaderboard.
-        query += " AND challenge IS NOT NULL"
-    query += " ORDER BY score_total DESC LIMIT ?"
+    query += ") WHERE case_rank <= ? ORDER BY challenge, benchmark_hash, case_rank"
     params.append(max(1, min(limit, 100)))
     with _db_lock:
         with sqlite3.connect(_DB_PATH) as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(query, params).fetchall()
     return [_clean_group_row(r) for r in rows]
+
+
+def design_tests_for(source_id: str) -> list[str]:
+    with _db_lock, sqlite3.connect(_DB_PATH) as conn:
+        rows = conn.execute(
+            "SELECT c.run_id FROM run_configs c JOIN runs r ON r.run_id = c.run_id "
+            "WHERE json_extract(c.provenance_json, '$.source') = 'design_test' "
+            "AND json_extract(c.provenance_json, '$.source_run_id') = ? ORDER BY r.rowid DESC",
+            (source_id,),
+        ).fetchall()
+    return [row[0] for row in rows]
 
 
 def list_run_attempts(run_id: str) -> list[dict]:
@@ -697,7 +713,13 @@ def list_run_attempts(run_id: str) -> list[dict]:
 
 def get_trace(run_id: str) -> EpisodeTrace | None:
     """Return the stored trace for ``run_id``, checking DB if evicted from memory."""
-    return RUNS.get(run_id) or _db_get_trace(run_id)
+    trace = RUNS.get(run_id) or _db_get_trace(run_id)
+    if trace is not None and trace.engine == "pymunk2d" and trace.gravity_mps2 is None:
+        design = get_design(run_id)
+        config = get_launch_config(run_id)
+        if design is not None and config is not None:
+            return trace.model_copy(update={"gravity_mps2": effective_gravity(design, config.world)})
+    return trace
 
 
 def store_score(run_id: str, score: ScoreCard) -> None:
@@ -715,7 +737,8 @@ def store_score(run_id: str, score: ScoreCard) -> None:
 
 def get_score(run_id: str) -> ScoreCard | None:
     """Return the stored ScoreCard for ``run_id``, checking DB if evicted from memory."""
-    return SCORES.get(run_id) or _db_get_score(run_id)
+    score = SCORES.get(run_id) or _db_get_score(run_id)
+    return refresh_task_description(score) if score else None
 
 
 def get_design(run_id: str) -> DesignSpec | None:

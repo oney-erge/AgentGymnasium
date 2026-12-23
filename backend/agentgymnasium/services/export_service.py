@@ -111,6 +111,11 @@ def export_report(run_id: str) -> str | None:
         "",
         _metric_rows(score),
         "",
+        "In rigid-body replays, `energy` is axis-summed travel (m), "
+        "and `stability` is a rotation-variance proxy. Contact load estimates "
+        "peak contact force from the simulation. It does not measure structural stress."
+        if trace.engine == "pymunk2d" else "",
+        "",
         "## Design",
         "",
         f"- **Name:** {design.name if design is not None else '—'}",
@@ -126,6 +131,9 @@ def export_report(run_id: str) -> str | None:
         f"- **Duration:** {duration:.2f}s",
         "",
     ]
+    if trace.gravity_mps2 is not None:
+        lines.append(f"Effective gravity: {trace.gravity_mps2:g} m/s²")
+        lines.append("")
     if score.failure_events:
         lines.append("## Failure events")
         lines.append("")
@@ -140,23 +148,25 @@ def export_replay(run_id: str) -> str | None:
     trace = get_trace(run_id)
     if trace is None:
         return None
+    score = get_score(run_id)
+    return replay_html("AGENTGYMNASIUM_REPLAY", {
+        "trace": trace.model_dump(mode="json"),
+        "score": score.model_dump(mode="json") if score else None,
+    })
+
+
+def replay_html(variable: str, data: dict) -> str:
     assets = pathlib.Path(__file__).resolve().parent.parent / "static" / "replay"
     script = (assets / "replay.js").read_text(encoding="utf-8")
     style = (assets / "replay.css").read_text(encoding="utf-8")
-    score = get_score(run_id)
-    payload = json.dumps(
-        {
-            "trace": trace.model_dump(mode="json"),
-            "score": score.model_dump(mode="json") if score else None,
-        }
-    ).replace("<", "\\u003c")
+    payload = json.dumps(data).replace("<", "\\u003c")
     # Do not let a literal HTML closing tag in a bundled string terminate the script element.
     script = re.sub(r"</script", lambda _: r"<\/script", script, flags=re.IGNORECASE)
     return (
         '<!doctype html><html><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>AgentGymnasium replay</title><style>{style}</style></head>"
-        f'<body><div id="root"></div><script>window.AGENTGYMNASIUM_REPLAY={payload};</script>'
+        f'<body><div id="root"></div><script>window.{variable}={payload};</script>'
         f"<script>{script}</script></body></html>"
     )
 

@@ -32,6 +32,8 @@ class ROS2GatewayAdapter(EmbodimentAdapter):
         mode: EnvironmentMode = EnvironmentMode.real,
         client: httpx.AsyncClient | None = None,
     ) -> None:
+        if mode not in {EnvironmentMode.real, EnvironmentMode.hardware_in_the_loop}:
+            raise ValueError("A ROS 2 control gateway requires real or hardware_in_the_loop mode.")
         self.id = device_id
         self.label = label
         self.mode = mode
@@ -76,6 +78,15 @@ class ROS2GatewayAdapter(EmbodimentAdapter):
             json=action.model_dump(mode="json"),
         )
         return EmbodimentObservation.model_validate(response.json())
+
+    async def action_status(self, action_id: str) -> str:
+        response = await self._request("GET", f"/v1/actions/{action_id}")
+        data = response.json()
+        if data.get("action_id") == action_id and data.get("status") in {
+            "accepted", "executing", "completed", "cancelled", "rejected",
+        }:
+            return data["status"]
+        return "unknown"
 
     async def emergency_stop(self) -> None:
         await self._request("POST", "/v1/emergency-stop")

@@ -144,7 +144,8 @@ reward** maps that to `(score_total, success, summary)`:
 | --- | --- | --- |
 | `bridge_transport` | Bridge Builder | Goal progress + reaching the goal zone + stability − falls − excess-part penalty. |
 | `crawl_locomotion` | Crawl | Net forward travel + crossing the threshold line − falls (no part bonus → favours motion). |
-| `sorting_accuracy` | Sorter | True object-class-to-bin matching (ball color vs bin `accepts`); falls back to plain containment when no class is declared. |
+| `sorting_accuracy` | Starter sorter | Passes at 50% matching, or 50% containment when the bins have no color labels. |
+| `color_routing_v2` | Color routing | Awards 50 points for each original ball in its matching bin over the marked pad. Both matches pass. |
 | `city_score` | Tiny City | Structure count + spread + nearest-neighbour spacing (livability) + stability. |
 | `distance_plus_stability` | (legacy) | Horizontal travel + stability − falls. |
 | `default` | baseline | Distance-only fallback. |

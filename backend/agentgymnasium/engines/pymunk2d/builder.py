@@ -145,6 +145,13 @@ def _add_joint(
         space.add(motor)
 
 
+def effective_gravity(design: DesignSpec, world: WorldConfig) -> float:
+    try:
+        return float(design.metadata.get("gravity_override", world.gravity))
+    except (TypeError, ValueError):
+        return world.gravity
+
+
 def build_space(
     design: DesignSpec, world: WorldConfig
 ) -> tuple[pymunk.Space, dict[str, pymunk.Body]]:
@@ -153,13 +160,7 @@ def build_space(
     Returns the space and a mapping of body id -> pymunk.Body.
     """
     space = pymunk.Space()
-    # A set_gravity tool call records an override on the design; honor it.
-    gravity_y = design.metadata.get("gravity_override", world.gravity)
-    try:
-        gravity_y = float(gravity_y)
-    except (TypeError, ValueError):
-        gravity_y = world.gravity
-    space.gravity = (0.0, gravity_y)
+    space.gravity = (0.0, effective_gravity(design, world))
 
     bodies: dict[str, pymunk.Body] = {}
 

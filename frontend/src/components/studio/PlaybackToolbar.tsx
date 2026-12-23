@@ -1,4 +1,5 @@
 interface PlaybackToolbarProps {
+  compact?: boolean
   playing: boolean
   onTogglePlay: () => void
   onStop: () => void
@@ -11,6 +12,7 @@ interface PlaybackToolbarProps {
 }
 
 export function PlaybackToolbar({
+  compact = false,
   playing,
   onTogglePlay,
   onStop,
@@ -33,7 +35,7 @@ export function PlaybackToolbar({
         flexShrink: 0,
       }}
     >
-      <span
+      {!compact && <><span
         style={{
           fontSize: 10,
           fontWeight: 700,
@@ -55,20 +57,21 @@ export function PlaybackToolbar({
       >
         Step {frameIndex}
         {totalFrames > 0 ? ` / ${totalFrames - 1}` : ''}
-      </span>
+      </span></>}
 
-      <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ marginLeft: compact ? 0 : 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
         {/* Sim speed */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 11, color: 'var(--text-2)' }}>Sim Speed</span>
           <input
             type="range"
+            aria-label="Replay speed"
             min={0.25}
             max={4}
             step={0.25}
             value={speed}
             onChange={(e) => onSpeedChange(Number(e.target.value))}
-            style={{ width: 110, accentColor: 'var(--accent)' }}
+            style={{ width: compact ? 60 : 110, accentColor: 'var(--accent)' }}
           />
           <span
             style={{

@@ -17,10 +17,25 @@ interface TelemetryPanelProps {
   running: boolean
 }
 
-function metric(card: ScoreCard | null, key: string): string {
-  if (!card) return '—'
-  const v = card.metrics[key]
-  return v == null ? '—' : v.toFixed(2)
+function taskMetrics(card: ScoreCard): [string, string][] {
+  const m = card.metrics
+  const count = (x: number | undefined) => x == null ? '—' : String(Math.round(x))
+  if (card.reward === 'bridge_transport') return [
+    ['Crate progress', `${Math.round((m.goal_progress ?? 0) * 100)}%`],
+    ['Falls', count(m.falls)],
+    ['Built parts', count(m.parts_used)],
+  ]
+  if (card.reward === 'sorting_accuracy' || card.reward === 'color_routing_v2') return [
+    [card.reward === 'color_routing_v2' ? 'Matched on pad' : m.bins_matchable ? 'Correctly sorted' : 'Contained', `${count(card.reward === 'color_routing_v2' || m.bins_matchable ? m.bins_correct : m.bins_in_target)} / ${count(m.sortable_items)}`],
+    ['In any bin', count(m.bins_in_target)],
+    ['Built parts', count(m.parts_used)],
+  ]
+  if (m.population != null) return [['Population', count(m.population)], ['Built parts', count(m.parts_used)]]
+  return [
+    ['Distance', m.distance_m == null ? '—' : `${m.distance_m.toFixed(2)} m`],
+    ['Falls', count(m.falls)],
+    ['Built parts', count(m.parts_used)],
+  ]
 }
 
 export function TelemetryPanel({
@@ -36,33 +51,21 @@ export function TelemetryPanel({
       <Card title="Score over Attempts">
         <Sparkline agents={agents} attemptsByAgent={attemptsByAgent} />
       </Card>
-      <Card title="Metrics over Time" borderLeft>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}>
-          <MetricRow label="Distance" value={metric(latest, 'distance_m')} />
-          <MetricRow label="Stability" value={metric(latest, 'stability')} />
-          <MetricRow label="Energy Used" value={metric(latest, 'energy')} />
+      <Card title="Task metrics" borderLeft>
+        <div style={{ display: 'grid', gap: 3, width: '100%' }}>
+          {latest && taskMetrics(latest).map(([label, value]) => <MetricRow key={label} label={label} value={value} />)}
         </div>
       </Card>
       <Card
         title={latestAgentName ? `Latest Attempt · ${latestAgentName}` : 'Latest Attempt Summary'}
         borderLeft
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}>
+        <div style={{ display: 'grid', gap: 3, width: '100%' }}>
           <MetricRow
-            label="Attempt #"
-            value={latestAttemptIndex != null ? `${latestAttemptIndex + 1}` : '—'}
+            label={latestAttemptIndex != null ? `Attempt ${latestAttemptIndex + 1}` : 'Status'}
+            value={running ? 'Running' : latest ? (latest.success ? 'Success' : 'Missed goal') : '—'}
           />
-          <MetricRow
-            label="Status"
-            value={running ? 'Running' : latest ? (latest.success ? 'Success' : 'Complete') : '—'}
-          />
-          <MetricRow label="Distance" value={metric(latest, 'distance_m')} />
-          <MetricRow label="Stability" value={metric(latest, 'stability')} />
-          <MetricRow label="Energy Used" value={metric(latest, 'energy')} />
-          <MetricRow
-            label="Failures"
-            value={`${latest?.failure_events.length ?? 0}`}
-          />
+          {latest?.summary && <span style={{ fontSize: 11 }}>{latest.summary}</span>}
           {latest?.improvement_hint && (
             <span
               style={{

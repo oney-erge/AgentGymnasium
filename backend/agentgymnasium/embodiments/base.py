@@ -33,6 +33,14 @@ class EmbodimentAdapter(ABC):
     async def execute(self, action: EmbodimentAction) -> EmbodimentObservation:
         """Execute one already safety-validated, bounded action."""
 
+    async def action_status(self, action_id: str) -> str:
+        """Return a device-confirmed disposition if supported by the adapter."""
+        return "unknown"
+
+    async def clear_stop(self) -> None:
+        """Devices with an independent latch may require a local operator reset."""
+        return None
+
     @abstractmethod
     async def emergency_stop(self) -> None:
         """Stop motion using the adapter's shortest available path."""

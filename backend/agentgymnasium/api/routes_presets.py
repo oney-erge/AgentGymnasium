@@ -1,11 +1,17 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from agentgymnasium.core.schemas.challenge import ScenarioPreset, WorldTemplate
 from agentgymnasium.core.schemas.setup import LaunchConfig
 from agentgymnasium.services.challenge_pack import case_config, list_cases
+from agentgymnasium.services.design_trials import bridge_example
+from agentgymnasium.services.export_service import replay_html
 from agentgymnasium.services.preset_service import (
     get_scenario_preset,
     get_world_template,
@@ -30,6 +36,23 @@ async def get_challenge_case(case_id: str) -> LaunchConfig:
     if config is None:
         raise HTTPException(status_code=404, detail=f"Challenge case not found: {case_id}")
     return config
+
+
+@router.get("/bridge-comparison/v1")
+def get_bridge_example(deck: int = Query(default=70, ge=25, le=100),
+                       gravity: Literal["standard", "light", "strong"] = "standard") -> dict:
+    return bridge_example(deck, gravity)
+
+
+@router.get("/bridge-comparison/v1/replay", response_class=HTMLResponse)
+def download_bridge_example(deck: int = Query(default=60, ge=25, le=100),
+                            gravity: Literal["standard", "light", "strong"] = "standard") -> HTMLResponse:
+    data = jsonable_encoder({"baseline": bridge_example(70, gravity), "variant": bridge_example(deck, gravity),
+                             "deck": deck, "gravity": gravity})
+    return HTMLResponse(
+        replay_html("AGENTGYMNASIUM_BRIDGE_PAIR", data),
+        headers={"Content-Disposition": f'attachment; filename="bridge-comparison-{deck}.html"'},
+    )
 
 
 class SavePresetRequest(BaseModel):

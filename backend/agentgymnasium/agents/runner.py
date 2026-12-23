@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import math
@@ -881,7 +882,7 @@ async def run_agent_attempt(
             build_steps.append(
                 _build_step(
                     result.record,
-                    _design_snapshot(design, config.world),
+                    await asyncio.to_thread(_design_snapshot, design, config.world),
                     attempt_index=attempt_index,
                     step_index=len(build_steps),
                 )
@@ -891,7 +892,7 @@ async def run_agent_attempt(
         # observation. Mutation-only batches proceed directly to final scoring.
         if not observation_records:
             break
-        observation = _observe_design(design, config)
+        observation = await asyncio.to_thread(_observe_design, design, config)
         for record in observation_records:
             if record.tool == "get_state":
                 record.output = observation["state"]
@@ -917,7 +918,7 @@ async def run_agent_attempt(
             build_steps.append(
                 _build_step(
                     repair_record,
-                    _design_snapshot(design, config.world),
+                    await asyncio.to_thread(_design_snapshot, design, config.world),
                     attempt_index=attempt_index,
                     step_index=len(build_steps),
                 )
@@ -931,7 +932,8 @@ async def run_agent_attempt(
         duration = min(
             config.constraints.simulation_duration_seconds, _MAX_SIM_DURATION_SECONDS
         )
-        trace_run_id = _simulate_design(
+        trace_run_id = await asyncio.to_thread(
+            _simulate_design,
             design,
             config,
             duration,
@@ -942,7 +944,7 @@ async def run_agent_attempt(
 
     trace = get_trace(trace_run_id) if trace_run_id is not None else None
     score = _apply_score_constraints(
-        score_attempt(trace, design, config.scenario.reward),
+        await asyncio.to_thread(score_attempt, trace, design, config.scenario.reward),
         design,
         config,
         duration_s=float(
@@ -950,8 +952,9 @@ async def run_agent_attempt(
         ),
     )
     if trace_run_id is not None:
-        store_score(trace_run_id, score)
-        record_run_meta(
+        await asyncio.to_thread(store_score, trace_run_id, score)
+        await asyncio.to_thread(
+            record_run_meta,
             trace_run_id,
             project_name=display_name,
             challenge=config.scenario.preset,
@@ -978,7 +981,8 @@ async def run_agent_attempt(
 
     # Persist artifacts under runs/{trace_run_id or attempt_id}/.
     out_dir = _RUNS_DIR / (trace_run_id or attempt_id)
-    _persist_attempt_artifacts(
+    await asyncio.to_thread(
+        _persist_attempt_artifacts,
         out_dir,
         design,
         records,
@@ -1151,7 +1155,7 @@ async def run_cooperative_attempt(
             build_steps.append(
                 _build_step(
                     result.record,
-                    _design_snapshot(design, config.world),
+                    await asyncio.to_thread(_design_snapshot, design, config.world),
                     attempt_index=attempt_index,
                     step_index=len(build_steps),
                 )
@@ -1166,7 +1170,7 @@ async def run_cooperative_attempt(
             build_steps.append(
                 _build_step(
                     repair_record,
-                    _design_snapshot(design, config.world),
+                    await asyncio.to_thread(_design_snapshot, design, config.world),
                     attempt_index=attempt_index,
                     step_index=len(build_steps),
                 )
@@ -1180,7 +1184,8 @@ async def run_cooperative_attempt(
         duration = min(
             config.constraints.simulation_duration_seconds, _MAX_SIM_DURATION_SECONDS
         )
-        trace_run_id = _simulate_design(
+        trace_run_id = await asyncio.to_thread(
+            _simulate_design,
             design,
             config,
             duration,
@@ -1191,7 +1196,7 @@ async def run_cooperative_attempt(
 
     trace = get_trace(trace_run_id) if trace_run_id is not None else None
     score = _apply_score_constraints(
-        score_attempt(trace, design, config.scenario.reward),
+        await asyncio.to_thread(score_attempt, trace, design, config.scenario.reward),
         design,
         config,
         duration_s=float(
@@ -1199,8 +1204,9 @@ async def run_cooperative_attempt(
         ),
     )
     if trace_run_id is not None:
-        store_score(trace_run_id, score)
-        record_run_meta(
+        await asyncio.to_thread(store_score, trace_run_id, score)
+        await asyncio.to_thread(
+            record_run_meta,
             trace_run_id,
             project_name=display_name,
             challenge=config.scenario.preset,
@@ -1226,7 +1232,8 @@ async def run_cooperative_attempt(
             step.trace_run_id = trace_run_id
 
     out_dir = _RUNS_DIR / (trace_run_id or attempt_id)
-    _persist_attempt_artifacts(
+    await asyncio.to_thread(
+        _persist_attempt_artifacts,
         out_dir,
         design,
         records,

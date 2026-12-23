@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import hashlib
+import logging
 import time
 from collections import deque
+from pathlib import Path
 
 from agentgymnasium.core.env import env
 from agentgymnasium.core.schemas.embodiment import (
@@ -15,11 +18,12 @@ from agentgymnasium.core.schemas.embodiment import (
 from agentgymnasium.embodiments.base import EmbodimentAdapter
 from agentgymnasium.embodiments.mock import MockRoverAdapter
 from agentgymnasium.embodiments.ros2_gateway import ROS2GatewayAdapter
-from agentgymnasium.embodiments.safety import SafetySupervisor
+from agentgymnasium.embodiments.safety import SafetySupervisor, UnknownAction
 
 
 class EmbodimentManager:
-    def __init__(self) -> None:
+    def __init__(self, latch_dir: Path | None = None) -> None:
+        self._latch_dir = latch_dir
         self._supervisors: dict[str, SafetySupervisor] = {}
         self._events: deque[EmbodimentEvent] = deque(maxlen=500)
 
@@ -30,7 +34,10 @@ class EmbodimentManager:
     ) -> None:
         if adapter.id in self._supervisors:
             raise ValueError(f"Embodiment device already registered: {adapter.id}")
-        self._supervisors[adapter.id] = SafetySupervisor(adapter, limits)
+        latch = None
+        if self._latch_dir and adapter.mode in {EnvironmentMode.hardware_in_the_loop, EnvironmentMode.real}:
+            latch = self._latch_dir / (hashlib.sha256(adapter.id.encode()).hexdigest() + ".json")
+        self._supervisors[adapter.id] = SafetySupervisor(adapter, limits, latch_file=latch)
         self._record(adapter.id, "registered", {"adapter": adapter.adapter_name})
 
     def _get(self, device_id: str) -> SafetySupervisor:
@@ -58,10 +65,16 @@ class EmbodimentManager:
                 mode=supervisor.adapter.mode,
                 safety_state=supervisor.state,
                 limits=supervisor.limits,
+                device_safety_state=supervisor.device_state,
                 last_heartbeat_age_s=supervisor.heartbeat_age_s,
+                stop_confirmed=supervisor.stop_confirmed,
+                stop_reason=supervisor.stop_reason,
             )
             for device_id, supervisor in sorted(self._supervisors.items())
         ]
+
+    def control_session(self, device_id: str) -> SafetySupervisor:
+        return self._get(device_id)
 
     async def reset(self, device_id: str):
         supervisor = self._get(device_id)
@@ -94,8 +107,13 @@ class EmbodimentManager:
         self._record(device_id, "disarmed")
 
     async def emergency_stop(self, device_id: str, reason: str = "operator") -> None:
-        await self._get(device_id).emergency_stop(reason)
-        self._record(device_id, "emergency_stop", {"reason": reason})
+        try:
+            await self._get(device_id).emergency_stop(reason)
+        finally:
+            self._record(device_id, "emergency_stop", {
+                "reason": reason,
+                "acknowledged": self._get(device_id).stop_confirmed,
+            })
 
     async def reset_emergency_stop(self, device_id: str) -> None:
         await self._get(device_id).reset_emergency_stop()
@@ -106,9 +124,17 @@ class EmbodimentManager:
         device_id: str,
         action: EmbodimentAction,
         token: str | None,
+        *,
+        from_episode: bool = False,
     ) -> ActionReceipt:
         try:
-            receipt = await self._get(device_id).execute(action, token)
+            receipt = await self._get(device_id).execute(action, token, from_episode=from_episode)
+        except UnknownAction as exc:
+            self._record(device_id, "action_unverified", {
+                "kind": action.kind.value, "action_id": exc.action_id, "gateway_status": exc.disposition,
+                "stop_confirmed": self._get(device_id).stop_confirmed,
+            })
+            raise
         except Exception as exc:
             self._record(
                 device_id,
@@ -130,7 +156,7 @@ class EmbodimentManager:
         return matching[-max(1, min(limit, 500)) :]
 
 
-embodiment_manager = EmbodimentManager()
+embodiment_manager = EmbodimentManager(Path('runs') / 'device-interlocks')
 embodiment_manager.register(
     MockRoverAdapter(),
     SafetyLimits(
@@ -147,18 +173,16 @@ embodiment_manager.register(
 _ros2_url = env("ROS2_GATEWAY_URL")
 _ros2_token = env("ROS2_GATEWAY_TOKEN")
 if _ros2_url and _ros2_token:
-    try:
-        _ros2_mode = EnvironmentMode(
-            env("ROS2_MODE", EnvironmentMode.real.value)
+    _ros2_mode = env("ROS2_MODE", EnvironmentMode.real.value)
+    if _ros2_mode in {EnvironmentMode.real, EnvironmentMode.hardware_in_the_loop}:
+        embodiment_manager.register(
+            ROS2GatewayAdapter(
+                device_id=env("ROS2_DEVICE_ID", "ros2-rover"),
+                label=env("ROS2_DEVICE_LABEL", "ROS 2 Rover"),
+                base_url=_ros2_url,
+                control_token=_ros2_token,
+                mode=EnvironmentMode(_ros2_mode),
+            )
         )
-    except ValueError:
-        _ros2_mode = EnvironmentMode.real
-    embodiment_manager.register(
-        ROS2GatewayAdapter(
-            device_id=env("ROS2_DEVICE_ID", "ros2-rover"),
-            label=env("ROS2_DEVICE_LABEL", "ROS 2 Rover"),
-            base_url=_ros2_url,
-            control_token=_ros2_token,
-            mode=_ros2_mode,
-        )
-    )
+    else:
+        logging.getLogger(__name__).warning("ROS 2 control gateway requires real or hardware_in_the_loop mode.")

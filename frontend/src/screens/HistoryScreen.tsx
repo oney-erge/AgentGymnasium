@@ -3,9 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { RunSummary } from '../api/types'
 import { RunRelaunchActions } from '../components/shared/RunRelaunchActions'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { TopBar } from '../components/shared/TopBar'
 
 export function HistoryScreen() {
+  const narrow = useMediaQuery('(max-width: 720px)')
+  const [showBoard, setShowBoard] = useState(false)
   const navigate = useNavigate()
   const [history, setHistory] = useState<RunSummary[]>([])
   const [board, setBoard] = useState<RunSummary[]>([])
@@ -39,6 +42,15 @@ export function HistoryScreen() {
     new Set(history.map((r) => r.challenge).filter((c): c is string => !!c)),
   ).sort()
 
+  function pick(id: string, checked: boolean) {
+    setSelectedRuns(current => {
+      const next = new Set(current)
+      if (checked && next.size < 4) next.add(id)
+      if (!checked) next.delete(id)
+      return next
+    })
+  }
+
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <TopBar
@@ -48,7 +60,9 @@ export function HistoryScreen() {
 
       <div
         style={{
-          padding: '16px 24px',
+          padding: narrow ? 12 : '16px 24px',
+          flexWrap: 'wrap',
+          gap: 8,
           borderBottom: '1px solid var(--border)',
           background: 'var(--surface-1)',
           display: 'flex',
@@ -70,6 +84,7 @@ export function HistoryScreen() {
           >
             Compare selected ({selectedRuns.size})
           </button>
+          {narrow && <button onClick={() => setShowBoard(!showBoard)} style={secondaryBtn()}>{showBoard ? 'Recent runs' : 'Leaderboard'}</button>}
           <button onClick={() => navigate('/experiments')} style={secondaryBtn()}>
             Experiments
           </button>
@@ -81,9 +96,9 @@ export function HistoryScreen() {
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
         {/* Leaderboard */}
-        <div
+        {(!narrow || showBoard) && <div
           style={{
-            width: 320,
+            width: narrow ? '100%' : 320,
             flexShrink: 0,
             borderRight: '1px solid var(--border)',
             padding: 16,
@@ -108,17 +123,18 @@ export function HistoryScreen() {
           {board.length === 0 ? (
             <Empty text={loading ? 'Loading…' : 'No scored runs yet.'} />
           ) : (
-            board.map((r, i) => (
+            board.map((r, i) => <div key={r.run_id}>
+              {(!i || board[i - 1].challenge !== r.challenge || board[i - 1].benchmark_hash !== r.benchmark_hash) &&
+                <h3 style={{ fontSize: 12 }}>{r.challenge} · {r.benchmark_hash ? `Case ${r.benchmark_hash}` : 'Legacy runs · case unverified'}</h3>}
               <div
-                key={r.run_id}
                 onClick={() => navigate(`/studio/${r.run_id}`)}
                 style={rowBtn()}
               >
                 <span style={{ width: 22, color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' }}>
-                  #{i + 1}
+                  {r.benchmark_hash ? `#${r.case_rank}` : '—'}
                 </span>
                 <span style={{ flex: 1, textAlign: 'left', color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {r.challenge ?? '—'}
+                  {r.model ?? r.project_name ?? r.challenge ?? '—'}
                 </span>
                 <span style={{ color: 'var(--accent)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                   {r.score_total?.toFixed(1) ?? '—'}
@@ -130,19 +146,32 @@ export function HistoryScreen() {
                   disabled={!r.config_available}
                 />
               </div>
-            ))
+            </div>)
           )}
-        </div>
+        </div>}
 
         {/* History table */}
-        <div style={{ flex: 1, padding: 16, overflowY: 'auto' }}>
+        {(!narrow || !showBoard) && <div style={{ flex: 1, padding: 16, overflowY: 'auto' }}>
           <SectionLabel>Recent Runs</SectionLabel>
           {reachable === false ? (
             <Empty text="Couldn't reach the server. Is it running?" tone="var(--danger)" />
           ) : history.length === 0 ? (
             <Empty text={loading ? 'Loading…' : 'No runs yet — launch one from Setup.'} />
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            narrow ? <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+              {history.map(run => (
+                <article key={run.run_id} style={{ border: '1px solid var(--border)', padding: 10, display: 'grid', gap: 6 }}>
+                  <label>
+                    <input type="checkbox" checked={selectedRuns.has(run.run_id)}
+                      disabled={selectedRuns.size >= 4 && !selectedRuns.has(run.run_id)}
+                      onChange={event => pick(run.run_id, event.target.checked)} />
+                    {' '}Compare {run.project_name || run.challenge || run.run_id}
+                  </label>
+                  <span>{run.success == null ? 'Pending' : run.success ? 'Success' : 'Missed goal'} · {run.score_total?.toFixed(2) ?? '—'} · {fmtTime(run.created_at)}</span>
+                  <button onClick={() => navigate(`/studio/${run.run_id}`)} style={secondaryBtn()}>Open replay</button>
+                </article>
+              ))}
+            </div> : <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
                 <tr style={{ color: 'var(--text-2)', textAlign: 'left' }}>
                   <Th>Pick</Th>
@@ -170,15 +199,8 @@ export function HistoryScreen() {
                         type="checkbox"
                         checked={selectedRuns.has(r.run_id)}
                         onClick={(event) => event.stopPropagation()}
-                        onChange={(event) => {
-                          const checked = event.target.checked
-                          setSelectedRuns((current) => {
-                            const next = new Set(current)
-                            if (checked) next.add(r.run_id)
-                            else next.delete(r.run_id)
-                            return next
-                          })
-                        }}
+                        disabled={selectedRuns.size >= 4 && !selectedRuns.has(r.run_id)}
+                        onChange={(event) => pick(r.run_id, event.target.checked)}
                         aria-label={`Select ${r.run_id} for comparison`}
                       />
                     </td>
@@ -205,7 +227,7 @@ export function HistoryScreen() {
               </tbody>
             </table>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   )

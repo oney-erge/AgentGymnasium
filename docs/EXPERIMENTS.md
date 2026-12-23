@@ -185,15 +185,37 @@ omits the model interaction log by default; choose the explicit option to includ
 it. Other artifacts, including custom task text, configuration, and tool calls,
 can also contain sensitive information, so inspect them before sharing.
 
+### Bridge comparison and saved designs
+
+**Try the bridge comparison** opens the 73% trial against a 70% reference deck
+at standard gravity. Predict whether the crate crosses, falls, or finishes short.
+After the reveal, **Next round** switches the trial to 74%. Both runs share the
+terrain, crate, gravity, and deck start. The ring marks the far end of each deck.
+The result buttons jump to the recorded crossing, first fall, or final frame.
+Use the controls to try other lengths and gravities. The downloadable HTML
+includes both synchronized recordings and opens offline.
+
+From a saved Pymunk attempt in Studio, **Test this design** reruns its design
+at the original conditions or with a different gravity. When a fixed
+agent-built beam has no attached joints, its length can also be shortened
+while keeping its near end fixed. The new attempt opens alongside the original
+in Compare. The provenance records both design hashes, the source attempt and
+the changed settings. A design gravity override supplies the original gravity. A changed gravity applies to the copied design, and the trace records the value used by the physics engine. Retests run in a separate worker process without calling a model. Studio lists prior retests of the source design. History retains each test, while the leaderboard ranks agent attempts within each case fingerprint.
+
+Bridge feedback records the first fall, the last supported crate position and,
+when there was contact with an agent-built beam, its endpoint toward the goal.
+The contact load overlay estimates contact force from simulation impulses.
+The legacy energy metric sums travel along the two axes in meters.
+
 ## Starter physics cases
 
 The experimental `starter-physics-v1` pack contains bridge and sorter cases at
-three fixed gravity values. The home screen can run each case with the scripted
+three fixed gravity values and a separate `sorter-color-v2` case at standard gravity. The home screen can run each case with the scripted
 mock provider or open its configuration for a model. These are documented
 physical instances, not validated reference solutions or a general leaderboard.
 Each case uses one attempt, a 60-second simulation budget, and the default tools
 except `set_gravity`, so the agent cannot change the case gravity through that
-tool. Launch configuration and the fingerprint are saved with each run.
+tool. The original sorter passes at 50% containment. The strict case requires both original payloads inside matching bins on their marked pads, with the blue payload routed from its release point. One match earns 50 points and both matches earn 100. Launch configuration and the fingerprint are saved with each run.
 
 `GET /api/challenge-pack` lists the cases and `GET /api/challenge-pack/{case_id}`
 returns the resolved starting configuration. You can save the returned JSON and
@@ -211,7 +233,7 @@ local server, then run the following from the repository root:
 ```bash
 mkdir -p runs/starter-reference-v1
 for case in bridge_builder-light bridge_builder-standard bridge_builder-strong \
-            sorter-light sorter-standard sorter-strong; do
+            sorter-light sorter-standard sorter-strong sorter-color-v2; do
   curl -fsS "http://127.0.0.1:8765/api/challenge-pack/$case" \
     -o "runs/starter-reference-v1/$case.json"
   uv run agentgymnasium run --config "runs/starter-reference-v1/$case.json" --seed 7 \
@@ -219,7 +241,7 @@ for case in bridge_builder-light bridge_builder-standard bridge_builder-strong \
 done
 ```
 
-The script requests the built-in mock provider and runs six simulations; it is
+The script requests the built-in mock provider and runs seven simulations; it is
 not a model evaluation. Retain each resolved configuration, run output, saved
 trace, scorecard, tool calls, source revision, Python and physics-engine versions,
 and benchmark fingerprint. Inspect the replay and tool errors as well as the

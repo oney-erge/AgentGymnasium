@@ -12,6 +12,7 @@ dependencies = [
     "python-dotenv>=1.2.3",
     "pyyaml>=6.0",
     "aiosqlite>=0.20",
+    "anyio>=4",
 ]
 
 [project.scripts]
