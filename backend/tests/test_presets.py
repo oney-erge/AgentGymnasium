@@ -20,7 +20,7 @@ def test_list_presets():
     r = client.get("/api/presets")
     assert r.status_code == 200
     body = r.json()
-    assert len(body) == 5
+    assert len(body) == 6
     ids = {p["id"] for p in body}
     assert ids == {
         "bridge_builder",
