@@ -93,8 +93,7 @@ def bridge_builder_golden() -> tuple[DesignSpec, WorldConfig]:
     crosses the gap and comes to rest well past goal_x=8. One clean deck beam
     reads as a bridge; support struts are decorative only (add_beam bodies are
     always static/rigid, so they add visual clutter without a physical
-    reason — see docs/CHALLENGE_OVERHAUL_PLAN.md's finding on this) and are
-    deliberately left out (see
+    reason) and are deliberately left out (see
     test_runner.py::test_bridge_with_real_gap_crate_reaches_goal_via_bridge for
     the mock provider's equivalent build; same coordinates)."""
     design, world = _seeded("bridge_builder", "island_cliff_small", "bridge_transport")
