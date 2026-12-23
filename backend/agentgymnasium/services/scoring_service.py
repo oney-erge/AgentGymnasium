@@ -712,7 +712,7 @@ _CITY_REWARDS = frozenset(
 _SHORT_DISTANCE_TARGET = 3.0
 
 
-def _city_improvement_hint(metrics: dict[str, float]) -> str:
+def _city_improvement_hint(metrics: dict[str, float], success: bool) -> str:
     """Improvement hint for a citysim (`population` present) metrics dict."""
     if metrics.get("parts_used", 0.0) == 0:
         return "Design was empty — place buildings before simulating."
@@ -722,6 +722,8 @@ def _city_improvement_hint(metrics: dict[str, float]) -> str:
         return "Most structures aren't near a road — add roads or move buildings closer."
     if metrics.get("overlap_total", 0.0) > 0:
         return "Buildings overlap — space structures further apart."
+    if not success:
+        return "Homes near a road bring people. Add some, and check the summary for what is still short."
     return "Solid city — iterate on zoning mix and green space."
 
 
@@ -785,8 +787,10 @@ def _load_bridge_evidence(trace: EpisodeTrace, design: DesignSpec) -> dict[str, 
     }
 
 
-def _load_bridge_hint(trace: EpisodeTrace, success: bool) -> str:
+def _load_bridge_hint(trace: EpisodeTrace, success: bool, cheapest: bool) -> str:
     broken = _broken_beams(trace)
+    if success and cheapest:
+        return "It holds at the cheapest known cost. Try another task version."
     if success:
         return "It holds. Look for a cheaper mix of spans, columns and steel."
     if not broken:
@@ -833,7 +837,7 @@ def _improvement_hint(metrics: dict[str, float], reward: str = "", success: bool
             return hint + " Inspect the transition to the next support."
         return "Follow the crate in the replay and check where its path stops short of the goal."
     if "population" in metrics:
-        return _city_improvement_hint(metrics)
+        return _city_improvement_hint(metrics, success)
     parts = metrics.get("parts_used", 0.0)
     falls = metrics.get("falls", 0.0)
     distance = metrics.get("distance_m", 0.0)
@@ -844,6 +848,10 @@ def _improvement_hint(metrics: dict[str, float], reward: str = "", success: bool
             f"Structure fell {int(falls)}x — add support or lower the "
             "center of mass."
         )
+    if reward == "city_score":
+        if success:
+            return "A complete small city. More space between the buildings and more parks raise the score."
+        return "It needs six buildings at least 1 m apart, a road, a park and two trees."
     if distance < _SHORT_DISTANCE_TARGET:
         return "Stable but short — add propulsion or extend reach."
     return "Solid attempt — iterate on the best design."
@@ -914,7 +922,7 @@ def score_attempt(
     failure_events.extend(_broken_beams(trace))
 
     hint = (
-        _load_bridge_hint(trace, success)
+        _load_bridge_hint(trace, success, metrics.get("cost", 0.0) <= metrics.get("best_cost", 0.0))
         if reward_name == "load_bridge"
         else _improvement_hint(metrics, reward_name, success)
     )

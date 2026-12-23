@@ -20,6 +20,7 @@ from agentgymnasium.core.schemas.embodiment import (
     SafetyState,
 )
 from agentgymnasium.services import run_service
+from agentgymnasium.services.embodiment_service import embodiment_manager
 
 client = TestClient(app)
 
@@ -61,8 +62,11 @@ def test_operator_key_is_read_from_the_former_variable(monkeypatch):
 @pytest.mark.parametrize(
     "header", ["X-AgentGymnasium-Control-Token", "X-Agentarium-Control-Token"]
 )
-def test_control_token_header_accepts_the_new_and_the_former_name(header):
+def test_control_token_header_accepts_the_new_and_the_former_name(header, monkeypatch):
     device_id = "mock-rover"
+    # The rover disarms 2 s after the last command, which a busy computer can take between two calls.
+    limits = embodiment_manager._supervisors[device_id].limits
+    monkeypatch.setattr(limits, "heartbeat_timeout_s", 60.0)
     client.post(f"/api/embodiments/{device_id}/emergency-stop")
     client.post(
         f"/api/embodiments/{device_id}/reset-emergency-stop",
