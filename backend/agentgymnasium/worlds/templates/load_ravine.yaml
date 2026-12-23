@@ -1,0 +1,11 @@
+id: load_ravine
+name: River Valley
+terrain: grassland
+map_size:
+  - 32
+  - 32
+gravity: -9.81
+active_physics_zones: 1
+description: Two cliffs with a river valley between them. The cliffs come with the challenge.
+# The valley floor is solid, so columns can stand on it. A crate below this height has fallen.
+kill_y: 1.5

@@ -30,6 +30,9 @@ class ScenarioPreset(BaseModel):
     default_world: str
     required_tools: list[str]
     recommended_tools: list[str] = []
+    # Set when the world depends on a version number (see preset_service): fills in the objective,
+    # the goal and the scaffold.
+    generator: str | None = None
     # Scoring parameters for this challenge (goal_x, threshold_x, min_spacing, …).
     # Injected into the design metadata at scoring time so rewards are goal-aware.
     goal: dict = {}

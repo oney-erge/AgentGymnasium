@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
+from agentgymnasium.core import structures
 from agentgymnasium.core.schemas.design import WORLD_AUTHOR, DesignSpec, payload_ids
 from agentgymnasium.core.schemas.score import ScoreCard
 from agentgymnasium.core.schemas.trace import EpisodeTrace
@@ -458,6 +459,23 @@ def _reward_bridge_transport(m: dict[str, float]) -> tuple[float, bool, str]:
     return score, success, summary
 
 
+def _reward_load_bridge(m: dict[str, float]) -> tuple[float, bool, str]:
+    """Load Bridge: 60 for a crossing that holds, and up to 40 for how little it costs."""
+    cost, best = m.get("cost", 0.0), m.get("best_cost", 0.0)
+    broken = int(m.get("beams_broken", 0.0))
+    success = m.get("reached_goal", 0.0) >= 1.0 and not m.get("falls", 0.0) and not broken
+    if success:
+        extra = cost / best - 1.0 if best > 0 else 0.0
+        score = 60.0 + 40.0 * _clamp01(1.0 - 2.0 * extra)
+        outcome = f"Crate crossed. The most loaded beam used {m.get('peak_load', 0.0):.0%} of its strength"
+    else:
+        score = m.get("carried", 0.0) * 50.0
+        outcome = f"The bridge carried the crate {m.get('carried', 0.0):.0%} of the way across"
+        if broken:
+            outcome += f" and {broken} beam {'span' if broken == 1 else 'spans'} gave way"
+    return score, success, f"{outcome}. Cost {cost:,.0f}; the cheapest known is {best:,.0f}."
+
+
 def _reward_crawl_locomotion(m: dict[str, float]) -> tuple[float, bool, str]:
     """Crawl: get the creature past the line. 100 is the most: going further earns nothing."""
     distance = m.get("distance_m", 0.0)
@@ -639,6 +657,12 @@ REWARD_RULES = {
         "keeping it level; minus 10 for a fall and 2 per built part over 12. "
         "Success: it arrives without falling."
     ),
+    "load_bridge": (
+        "60 for a crossing where no beam breaks, plus 40 at the cheapest known cost, falling "
+        "steadily to 0 at 1.5 times that cost. Otherwise up to 50 for how far across the valley "
+        "the bridge carried the crate. "
+        "Success: the crate reaches the flag without falling and every beam holds."
+    ),
     "crawl_locomotion": (
         "Up to 75 for progress to the line and 25 for crossing it, minus 8 per fall. "
         "Success: the creature crosses without falling."
@@ -663,6 +687,7 @@ REWARD_RULES = {
 REWARDS: dict[str, Callable[[dict[str, float]], tuple[float, bool, str]]] = {
     "distance_plus_stability": _reward_distance_plus_stability,
     "bridge_transport": _reward_bridge_transport,
+    "load_bridge": _reward_load_bridge,
     "crawl_locomotion": _reward_crawl_locomotion,
     "sorting_accuracy": _reward_sorting_accuracy,
     "city_score": _reward_city_score,
@@ -733,6 +758,51 @@ def _bridge_evidence(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float
         sign = direction if dx >= 0 else -direction
         evidence.update(deck_end_x_m=deck.position[0] + sign * dx, deck_end_y_m=deck.position[1] + sign * dy)
     return evidence
+
+
+def _broken_beams(trace: EpisodeTrace) -> list[dict]:
+    return [e for frame in trace.frames for e in frame.events if e.get("type") == "beam_broken"]
+
+
+def _load_bridge_evidence(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]:
+    challenge = design.metadata.get("challenge", {})
+    left, right = challenge.get("valley", (0.0, 0.0))
+    crate = challenge.get("subject")
+    carried = [
+        f.bodies[crate].x for f in trace.frames
+        if crate in f.bodies and f.bodies[crate].y >= (trace.kill_y or 0.0)
+        and any(e.get("type") == "payload_supported" for e in f.events)
+    ]
+    beams = {bid for bid, meta in trace.body_meta.items() if meta.created_by != WORLD_AUTHOR}
+    return {
+        "cost": structures.cost(design),
+        "best_cost": float(challenge.get("best_cost", 0.0)),
+        "carried": _clamp01((max(carried, default=left) - left) / (right - left)) if right > left else 0.0,
+        "beams_broken": float(len(_broken_beams(trace))),
+        "peak_load": max(
+            (load for f in trace.frames for bid, load in f.loads.items() if bid in beams), default=0.0
+        ),
+    }
+
+
+def _load_bridge_hint(trace: EpisodeTrace, success: bool) -> str:
+    broken = _broken_beams(trace)
+    if success:
+        return "It holds. Look for a cheaper mix of spans, columns and steel."
+    if not broken:
+        return "No beam broke. Follow the crate in the replay and check where it leaves the deck."
+    first = broken[0]
+    if first["reason"] == "unsupported":
+        return f"'{first['beam_id']}' has no support at both ends, so it fell before the crate came."
+    if first["reason"] == "tipped":
+        return (
+            f"'{first['beam_id']}' tipped at x={first['x']:g}: the crate stood past its last support."
+        )
+    return (
+        f"'{first['beam_id']}' broke with the crate at x={first['x']:g}: a span of "
+        f"{first['span_m']:g} m took {first['moment_nm'] / 1000:.1f} kN m and holds "
+        f"{first['strength_nm'] / 1000:g}. Shorten that span or use steel."
+    )
 
 
 def _improvement_hint(metrics: dict[str, float], reward: str = "", success: bool = False) -> str:
@@ -828,6 +898,8 @@ def score_attempt(
 
     if reward_name == 'bridge_transport':
         metrics.update(_bridge_evidence(trace, design))
+    if reward_name == "load_bridge":
+        metrics.update(_load_bridge_evidence(trace, design))
     reward_fn = REWARDS[reward_name]
     score_total, success, summary = reward_fn(metrics)
 
@@ -836,8 +908,13 @@ def score_attempt(
         failure_events.append({"type": "fall", "count": int(metrics["falls"])})
     if metrics.get("parts_used", 0.0) == 0:
         failure_events.append({"type": "empty_design"})
+    failure_events.extend(_broken_beams(trace))
 
-    hint = _improvement_hint(metrics, reward_name, success)
+    hint = (
+        _load_bridge_hint(trace, success)
+        if reward_name == "load_bridge"
+        else _improvement_hint(metrics, reward_name, success)
+    )
     violation = rule_violation(design)
     if violation:
         score_total, success = 0.0, False

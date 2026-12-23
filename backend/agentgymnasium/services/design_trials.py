@@ -27,7 +27,7 @@ def bridge_example(deck_percent: int, gravity: str = "standard") -> dict:
     assert config is not None
     design = DesignSpec(name=f"Bridge comparison v1 / {deck_percent}% deck")
     _seed_world(design, config)
-    _seed_scaffold(design, get_scenario_preset(config.scenario.preset))
+    _seed_scaffold(design, get_scenario_preset(config.scenario.preset, config.scenario.version))
     _inject_challenge_goal(config, design)
     args = scripted_bridge_beam()
     args["end"] = [
@@ -89,7 +89,7 @@ def run_saved_design_trial(
     if source_trace is None or not source_trace.frames:
         raise LookupError("This attempt has no recorded simulation.")
     duration = source_trace.frames[-1].t
-    preset = get_scenario_preset(config.scenario.preset)
+    preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
     tools = [definition for name in config.tools.enabled if (definition := get_tool(name))]
     fingerprint = _benchmark_hash(config, preset, tools)
     provenance = {

@@ -8,6 +8,7 @@ type ChallengeCase = { id: string; preset: string; gravity: number; label: strin
 type ChallengePack = { pack_id: string; status: string; cases: ChallengeCase[] }
 
 const STARTERS: Record<string, { image: string; question: string }> = {
+  load_bridge: { image: '/presets/load-bridge.png', question: 'Which mix of timber and steel holds the crate, and what does it cost?' },
   bridge_builder: { image: '/presets/bridge-builder.png', question: 'Can a bridge carry the crate across the gap?' },
   sorter: { image: '/presets/sorter.png', question: 'Can ramps guide each ball into its matching bin?' },
 }
@@ -23,11 +24,17 @@ export function WelcomeScreen() {
   useEffect(() => {
     Promise.all([api.get<ScenarioPreset[]>('/presets'), api.get<ChallengePack>('/challenge-pack')])
       .then(([items, challengePack]) => {
-        setPresets(items.filter((item) => item.id in STARTERS))
+        setPresets(Object.keys(STARTERS).flatMap((id) => items.filter((item) => item.id === id)))
         setPack(challengePack)
       })
       .catch(() => setError('Could not load challenges. Check that the local server is running.'))
   }, [])
+
+  /** The chosen instance: standard gravity, or the first one for a challenge without gravity cases. */
+  function caseFor(presetId: string): string {
+    const own = pack?.cases.filter((item) => item.preset === presetId) ?? []
+    return cases[presetId] ?? (own.find((item) => item.id.endsWith('-standard')) ?? own[0])?.id ?? ''
+  }
 
   async function runOffline(preset: ScenarioPreset) {
     if (launching) return
@@ -35,7 +42,7 @@ export function WelcomeScreen() {
     setError(null)
     try {
       // Resolve a fresh, versioned instance without modifying the saved workspace.
-      const caseId = cases[preset.id] ?? `${preset.id}-standard`
+      const caseId = caseFor(preset.id)
       const config = await api.get<LaunchConfig>(`/challenge-pack/${encodeURIComponent(caseId)}`)
       const { run_id } = await api.post<LaunchResponse>('/setup/launch', config)
       navigate(`/studio/${run_id}`)
@@ -76,7 +83,7 @@ export function WelcomeScreen() {
                   <p style={{ color: 'var(--text-2)', minHeight: 40 }}>{STARTERS[preset.id].question}</p>
                   <label style={{ display: 'block', color: 'var(--text-2)', marginBottom: 10, fontSize: 12 }}>
                     Physical instance{' '}
-                    <select value={cases[preset.id] ?? `${preset.id}-standard`} onChange={(e) => setCases({ ...cases, [preset.id]: e.target.value })}>
+                    <select value={caseFor(preset.id)} onChange={(e) => setCases({ ...cases, [preset.id]: e.target.value })}>
                       {pack?.cases.filter((item) => item.preset === preset.id).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                     </select>
                   </label>
@@ -84,7 +91,7 @@ export function WelcomeScreen() {
                     {launching === preset.id ? 'Starting…' : 'Run offline example'}
                   </button>
                   <p style={{ color: 'var(--text-2)', fontSize: 11, marginTop: 10 }}>Scripted mock agent · one attempt · no API key</p>
-                  <Link to={`/setup?case=${encodeURIComponent(cases[preset.id] ?? `${preset.id}-standard`)}`} style={{ color: 'var(--accent)', fontSize: 12 }}>
+                  <Link to={`/setup?case=${encodeURIComponent(caseFor(preset.id))}`} style={{ color: 'var(--accent)', fontSize: 12 }}>
                     Configure a model for this instance →
                   </Link>
                 </div>

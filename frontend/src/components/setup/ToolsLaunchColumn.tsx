@@ -945,6 +945,7 @@ export function ToolsLaunchColumn({
 
 const PRESET_IMG: Record<string, string> = {
   bridge_builder: '/presets/bridge-builder.png',
+  load_bridge: '/presets/load-bridge.png',
   crawl_challenge: '/presets/crawl-challenge.png',
   sorter: '/presets/sorter.png',
   tiny_city_preview: '/presets/tiny-city-preview.png',

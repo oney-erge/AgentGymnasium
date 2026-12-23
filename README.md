@@ -66,6 +66,7 @@ Its mock results demonstrate the pipeline, not model intelligence.
 
 | Challenge | Goal |
 |---|---|
+| Load Bridge | Choose spans, columns, timber and steel so that a heavy crate crosses for the lowest cost. |
 | Bridge Builder | Carry a crate to the goal while staying stable and lean. |
 | Crawl Challenge | Move a creature forward and cross the threshold. |
 | Sorter | Put each ball into the bin that accepts its class. |

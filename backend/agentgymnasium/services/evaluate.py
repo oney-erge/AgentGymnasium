@@ -6,14 +6,18 @@ run, and is saved to run history, so an outside agent's result compares with the
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from agentgymnasium.agents import runner
+from agentgymnasium.agents.mock_provider import scripted_calls
 from agentgymnasium.core.schemas.challenge import ScenarioPreset
 from agentgymnasium.core.schemas.design import DesignSpec
 from agentgymnasium.core.schemas.setup import LaunchConfig, ScenarioConfig, WorldConfig
 from agentgymnasium.core.schemas.tool import ToolStatus
 from agentgymnasium.core.schemas.toolcall import ToolCallStatus
 from agentgymnasium.core.schemas.trace import EpisodeTrace
-from agentgymnasium.services import run_service
+from agentgymnasium.engines import get_engine
+from agentgymnasium.services import load_bridge, run_service
 from agentgymnasium.services.preset_service import (
     get_scenario_preset,
     get_world_template,
@@ -25,6 +29,11 @@ from agentgymnasium.tools.apply import apply_tool_call
 from agentgymnasium.tools.registry import get_tool
 
 _AGENT = "agent_a"
+#: The first idea most people have, where it is a real design that falls short.
+_SIMPLE_IDEAS = {
+    "load_bridge": ("One long steel beam", load_bridge.one_beam),
+    "sorter": ("One ramp", lambda _version: scripted_calls("sorter")[:1]),
+}
 _MAX_REPORTED_BODIES = 20
 
 
@@ -35,9 +44,11 @@ def list_challenges() -> list[dict]:
     ]
 
 
-def _challenge(challenge_id: str) -> tuple[ScenarioPreset, LaunchConfig, DesignSpec]:
+def _challenge(
+    challenge_id: str, version: int, gravity: float | None = None
+) -> tuple[ScenarioPreset, LaunchConfig, DesignSpec]:
     """The preset, its launch config, and the world an agent starts from."""
-    preset = get_scenario_preset(challenge_id)
+    preset = get_scenario_preset(challenge_id, version)
     if preset is None:
         known = ", ".join(p.id for p in load_scenario_presets())
         raise ValueError(f"unknown challenge '{challenge_id}'; one of: {known}")
@@ -45,7 +56,10 @@ def _challenge(challenge_id: str) -> tuple[ScenarioPreset, LaunchConfig, DesignS
     config = default_workspace_config()
     config.project_name = preset.name
     config.scenario = ScenarioConfig(
-        preset=preset.id, objective=preset.objective, reward=preset.reward
+        preset=preset.id,
+        version=version,
+        objective=preset.objective,
+        reward=preset.reward,
     )
     config.world = WorldConfig(
         template=template.id,
@@ -55,6 +69,8 @@ def _challenge(challenge_id: str) -> tuple[ScenarioPreset, LaunchConfig, DesignS
         active_physics_zones=template.active_physics_zones,
         visual_seed=0,
     )
+    if gravity is not None:
+        config.world.gravity = gravity
     config.tools.enabled = list(
         dict.fromkeys(
             [*config.tools.enabled, *preset.required_tools, *preset.recommended_tools]
@@ -67,14 +83,15 @@ def _challenge(challenge_id: str) -> tuple[ScenarioPreset, LaunchConfig, DesignS
     return preset, config, design
 
 
-def describe(challenge_id: str) -> dict:
+def describe(challenge_id: str, version: int = 0) -> dict:
     """What an agent needs to build a design: the task, the world and the tools it may call."""
-    preset, config, design = _challenge(challenge_id)
+    preset, config, design = _challenge(challenge_id, version)
     tools = [d for name in config.tools.enabled if (d := get_tool(name)) is not None]
     return {
         "id": preset.id,
         "objective": preset.objective,
         "scoring": REWARD_RULES[preset.reward],
+        "scores_without_a_model": baselines(challenge_id, version),
         "world": runner._world_context(config, preset, design),
         "tools": [
             {"tool": d.name, "description": d.description, "args_schema": d.input_schema}
@@ -108,11 +125,11 @@ def _movement(trace: EpisodeTrace, design: DesignSpec) -> dict:
     return moved
 
 
-def evaluate(
-    challenge_id: str, tool_calls: list[dict], *, provider: str, model: str | None = None
-) -> dict:
-    """Apply ``tool_calls`` (``{"tool": name, "args": {...}}``), simulate, score and save."""
-    preset, config, design = _challenge(challenge_id)
+def _build(
+    challenge_id: str, tool_calls: list[dict], version: int, gravity: float | None = None
+) -> tuple[ScenarioPreset, LaunchConfig, DesignSpec, list[dict]]:
+    """The design that ``tool_calls`` make in a fresh world, and the calls that were refused."""
+    preset, config, design = _challenge(challenge_id, version, gravity)
     rejected = []
     for index, call in enumerate(tool_calls):
         args = call.get("args")
@@ -129,7 +146,42 @@ def evaluate(
                 {"index": index, "tool": outcome.record.tool, "reason": outcome.record.error}
             )
     runner._inject_challenge_goal(config, design)
+    return preset, config, design, rejected
 
+
+@lru_cache(maxsize=64)
+def baselines(
+    challenge_id: str, version: int = 0, gravity: float | None = None
+) -> tuple[dict, ...]:
+    """What designs that need no model score here, so that a model's score has a scale."""
+    designs = [("Do nothing", [])]
+    if challenge_id in _SIMPLE_IDEAS:
+        label, make = _SIMPLE_IDEAS[challenge_id]
+        designs.append((label, make(version)))
+    designs.append(("Scripted example", scripted_calls(challenge_id, version)))
+    results = []
+    for label, calls in designs:
+        preset, config, design, _ = _build(challenge_id, calls, version, gravity)
+        trace = get_engine(config.world.engine.value).simulate(
+            design, config.world, float(runner._MAX_SIM_DURATION_SECONDS)
+        )
+        score = score_attempt(trace, design, preset.reward)
+        results.append(
+            {"name": label, "score": round(score.score_total, 1), "success": score.success}
+        )
+    return tuple(results)
+
+
+def evaluate(
+    challenge_id: str,
+    tool_calls: list[dict],
+    *,
+    provider: str,
+    model: str | None = None,
+    version: int = 0,
+) -> dict:
+    """Apply ``tool_calls`` (``{"tool": name, "args": {...}}``), simulate, score and save."""
+    preset, config, design, rejected = _build(challenge_id, tool_calls, version)
     duration = float(runner._MAX_SIM_DURATION_SECONDS)
     run_id = None
     trace = None

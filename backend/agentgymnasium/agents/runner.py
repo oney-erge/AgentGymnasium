@@ -67,7 +67,7 @@ _STATIC_OK_REWARDS = frozenset(
 
 def _project_name(config: LaunchConfig, preset: ScenarioPreset | None = None) -> str:
     """Human run name, correcting stale default setup names when possible."""
-    preset = preset or get_scenario_preset(config.scenario.preset)
+    preset = preset or get_scenario_preset(config.scenario.preset, config.scenario.version)
     if preset is not None and config.project_name in _DEFAULT_PROJECT_NAMES:
         return preset.name
     return config.project_name or (preset.name if preset is not None else "AgentGymnasium Run")
@@ -86,7 +86,7 @@ def _inject_challenge_goal(config: LaunchConfig, design: DesignSpec) -> None:
     ``design.metadata["challenge"]``; this is where goal_x / threshold_x /
     min_spacing from the chosen preset get surfaced to scoring.
     """
-    preset = get_scenario_preset(config.scenario.preset)
+    preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
     if preset is not None and preset.goal:
         design.metadata["challenge"] = dict(preset.goal)
 
@@ -814,7 +814,7 @@ async def run_agent_attempt(
 
     # Build the starting world first so the prompt can describe it and the agent
     # has a concrete, non-empty design to extend.
-    preset = get_scenario_preset(config.scenario.preset)
+    preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
     enabled_names = _offered_tools(config, preset)
     enabled_defs = [d for n in enabled_names if (d := get_tool(n)) is not None]
     display_name = _project_name(config, preset)
@@ -1084,7 +1084,7 @@ async def run_cooperative_attempt(
 
     objective = config.scenario.objective or config.scenario.preset
 
-    preset = get_scenario_preset(config.scenario.preset)
+    preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
     enabled_names = _offered_tools(config, preset)
     enabled_defs = [d for n in enabled_names if (d := get_tool(n)) is not None]
     display_name = _project_name(config, preset)

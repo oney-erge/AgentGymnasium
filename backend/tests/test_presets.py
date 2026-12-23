@@ -20,15 +20,15 @@ def test_list_presets():
     r = client.get("/api/presets")
     assert r.status_code == 200
     body = r.json()
-    assert len(body) == 5
-    ids = {p["id"] for p in body}
-    assert ids == {
+    ids = sorted(p["id"] for p in body)
+    assert ids == [
         "bridge_builder",
+        "city_builder",
         "crawl_challenge",
+        "load_bridge",
         "sorter",
         "tiny_city_preview",
-        "city_builder",
-    }
+    ]
 
 
 def test_city_builder_preset_has_reward_options():

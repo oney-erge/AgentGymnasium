@@ -7,7 +7,11 @@ from agentgymnasium.tools.registry import get_tool
 
 def test_cases_resolve_fixed_gravity_and_do_not_allow_gravity_tool():
     pack = list_cases()
-    assert len(pack["cases"]) == 6
+    assert [case["id"] for case in pack["cases"]] == [
+        *(f"{preset}-{pull}" for preset in ("bridge_builder", "sorter")
+          for pull in ("light", "standard", "strong")),
+        *(f"load_bridge-{version}" for version in range(5)),
+    ]
     for case in pack["cases"]:
         config = case_config(case["id"])
         assert config is not None

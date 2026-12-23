@@ -167,7 +167,7 @@ export function drawSideFrameEffects(
       g.strokeCircle(point.sx, point.sy, 22)
       g.lineStyle(2, accepted ? 0x6ee7b7 : 0xfda4af, 0.65)
       g.strokeCircle(point.sx, point.sy, 32)
-    } else if (event.type === 'body_destroyed' && point) {
+    } else if ((event.type === 'body_destroyed' || event.type === 'beam_broken') && point) {
       g.lineStyle(3, 0xfb7185, 0.9)
       for (let i = 0; i < 9; i++) {
         const angle = (Math.PI * 2 * i) / 9

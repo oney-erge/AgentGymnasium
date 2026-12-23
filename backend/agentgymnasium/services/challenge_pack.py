@@ -6,11 +6,15 @@ selects a fixed physical instance; sampling and cosmetic seeds are separate.
 
 from __future__ import annotations
 
+import re
+
 from agentgymnasium.core.schemas.setup import LaunchConfig, ScenarioConfig, WorldConfig
+from agentgymnasium.services import load_bridge
 from agentgymnasium.services.preset_service import get_scenario_preset, get_world_template
 from agentgymnasium.services.workspace_config_service import default_workspace_config
 
 PACK_ID = "starter-physics-v2"
+_LISTED_VERSIONS = 5
 _GRAVITY = (("light", -7.0), ("standard", -9.81), ("strong", -12.0))
 
 
@@ -27,15 +31,36 @@ def list_cases() -> dict:
             }
             for preset in ("bridge_builder", "sorter")
             for label, gravity in _GRAVITY
-        ],
+        ]
+        + [_load_bridge_case(version) for version in range(_LISTED_VERSIONS)],
     }
 
 
+def _load_bridge_case(version: int) -> dict:
+    task = load_bridge.layout(version)
+    width = task["right_edge"] - load_bridge.LEFT_EDGE
+    return {
+        "id": f"load_bridge-{version}",
+        "preset": "load_bridge",
+        "gravity": -9.81,
+        "version": version,
+        "label": f"Version {version} ({task['crate_kg']} kg crate, {width:g} m valley)",
+    }
+
+
+def _find_case(case_id: str) -> dict | None:
+    # Any version of the Load Bridge can be run, not only the ones listed.
+    if match := re.fullmatch(r"load_bridge-(\d{1,9})", case_id):
+        return _load_bridge_case(int(match.group(1)))
+    return next((item for item in list_cases()["cases"] if item["id"] == case_id), None)
+
+
 def case_config(case_id: str) -> LaunchConfig | None:
-    case = next((item for item in list_cases()["cases"] if item["id"] == case_id), None)
+    case = _find_case(case_id)
     if case is None:
         return None
-    preset = get_scenario_preset(case["preset"])
+    version = case.get("version", 0)
+    preset = get_scenario_preset(case["preset"], version)
     template = get_world_template(preset.default_world) if preset else None
     if preset is None or template is None:
         raise ValueError(f"challenge pack references a missing preset or world: {case_id}")
@@ -43,7 +68,7 @@ def case_config(case_id: str) -> LaunchConfig | None:
     config = default_workspace_config()
     config.project_name = f"{PACK_ID} / {case_id}"
     config.scenario = ScenarioConfig(
-        preset=preset.id, objective=preset.objective, reward=preset.reward
+        preset=preset.id, version=version, objective=preset.objective, reward=preset.reward
     )
     config.world = WorldConfig(
         template=template.id,

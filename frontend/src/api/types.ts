@@ -276,6 +276,7 @@ export type TraceVisualEvent =
   | { type: 'goal_reached'; body_id?: string; goal_id?: string }
   | { type: 'object_sorted'; body_id: string; bin_id: string; accepted: boolean }
   | { type: 'body_destroyed'; body_id: string; reason?: string }
+  | { type: 'beam_broken'; body_id: string; beam_id: string; reason: string }
   | ({ type: 'city_tick' } & Record<string, unknown>)
   | ({ type: string } & Record<string, unknown>)
 

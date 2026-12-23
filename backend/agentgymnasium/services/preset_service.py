@@ -9,7 +9,7 @@ import yaml
 from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.challenge import ScenarioPreset, WorldTemplate
 from agentgymnasium.core.schemas.setup import LaunchConfig
-from agentgymnasium.services import api_keys
+from agentgymnasium.services import api_keys, load_bridge
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +20,9 @@ _WORLD_TEMPLATES_DIR = _PACKAGE_ROOT / "worlds" / "templates"
 # Saved custom presets live under the run-artifacts directory, relative to cwd.
 _SAVED_PRESETS_DIR = data_dir() / "presets"
 
+# Challenges whose world depends on a version number, by the YAML file's ``generator``.
+_GENERATORS = {"load_bridge": load_bridge.fill}
+
 
 def _load_yaml(path: pathlib.Path) -> dict:
     with path.open("r", encoding="utf-8") as fh:
@@ -28,8 +31,10 @@ def _load_yaml(path: pathlib.Path) -> dict:
     return data or {}
 
 
-def load_scenario_presets() -> list[ScenarioPreset]:
+def load_scenario_presets(version: int = 0) -> list[ScenarioPreset]:
     """Load all built-in scenario presets from disk, sorted by id.
+
+    ``version`` picks the task for challenges that come in versions; the others ignore it.
 
     A single malformed YAML file is skipped (and logged) rather than 500-ing the
     whole setup flow, since presets feed validation and the setup screen.
@@ -37,15 +42,17 @@ def load_scenario_presets() -> list[ScenarioPreset]:
     presets: list[ScenarioPreset] = []
     for path in sorted(_CHALLENGES_DIR.glob("*.yaml")):
         try:
-            presets.append(ScenarioPreset(**_load_yaml(path)))
+            fields = _load_yaml(path)
+            generate = _GENERATORS.get(fields.get("generator") or "")
+            presets.append(ScenarioPreset(**(generate(fields, version) if generate else fields)))
         except Exception:  # noqa: BLE001 - skip a bad file, keep the rest usable
             logger.warning("Skipping malformed scenario preset: %s", path, exc_info=True)
     return presets
 
 
-def get_scenario_preset(preset_id: str) -> ScenarioPreset | None:
+def get_scenario_preset(preset_id: str, version: int = 0) -> ScenarioPreset | None:
     """Return the scenario preset with the given id, or None if missing."""
-    for preset in load_scenario_presets():
+    for preset in load_scenario_presets(version):
         if preset.id == preset_id:
             return preset
     return None

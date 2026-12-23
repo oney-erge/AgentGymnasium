@@ -9,7 +9,7 @@ import { AgentStatusPanel, type AgentInfo } from '../components/studio/AgentStat
 import { ScoreCardTable } from '../components/studio/ScoreCardTable'
 import { ToolCallLog } from '../components/studio/ToolCallLog'
 import { DesignSummaryPanel } from '../components/studio/DesignSummaryPanel'
-import { TelemetryPanel, type AttemptScore } from '../components/studio/TelemetryPanel'
+import { TelemetryPanel, type AttemptScore, type Baseline } from '../components/studio/TelemetryPanel'
 import { AttemptHistory } from '../components/studio/AttemptHistory'
 import { AttemptDiffPanel } from '../components/studio/AttemptDiffPanel'
 import { ModelInspector } from '../components/studio/ModelInspector'
@@ -112,6 +112,18 @@ export function StudioScreen() {
     ? 'shared'
     : (latestAgentId ?? agents[0]?.id ?? null)
   const designSummary = activeAgentId ? (designByAgent[activeAgentId] ?? null) : null
+  const [baselines, setBaselines] = useState<Baseline[]>([])
+  const hasScore = Object.keys(latestScoreByAgent).length > 0
+  useEffect(() => {
+    // Only once there is a score to compare: they are simulated on first use.
+    if (!runId || !hasScore) return
+    let stale = false
+    api.get<Baseline[]>(`/runs/${runId}/baselines`)
+      .then((items) => { if (!stale) setBaselines(items) })
+      .catch(() => { if (!stale) setBaselines([]) })
+    return () => { stale = true }
+  }, [runId, hasScore])
+
   const latestScore = activeAgentId ? (latestScoreByAgent[activeAgentId] ?? null) : null
   const latestAgentName = cooperative
     ? 'Shared'
@@ -1024,6 +1036,7 @@ export function StudioScreen() {
               agents={agents}
               attemptsByAgent={attemptsByAgent}
               latest={latestScore}
+              baselines={baselines}
               latestAgentName={latestAgentName}
               latestAttemptIndex={latestAttemptIndex}
               running={running && manualRunId !== (runId ?? '')}

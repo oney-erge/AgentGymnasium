@@ -57,7 +57,7 @@ async def validate_launch_config(config: LaunchConfig) -> ValidationResult:
     if not config.tools.enabled:
         warnings.append("No tools enabled — agent will not be able to build anything.")
 
-    preset = get_scenario_preset(config.scenario.preset)
+    preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
     if preset is not None:
         enabled_tools = set(config.tools.enabled)
         for required_tool in preset.required_tools:

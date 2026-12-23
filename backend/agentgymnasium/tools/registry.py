@@ -164,8 +164,8 @@ _TOOLS: list[ToolDefinition] = [
         name="add_beam",
         category=ToolCategory.building,
         description=(
-            "Add a fixed beam between two points. It is part of the scenery: it never moves "
-            "or breaks, so it needs no joints or supports."
+            "Add a beam between two points. It is part of the scenery: it never moves or breaks, "
+            "so it needs no joints or supports, unless the objective says that beams can break."
         ),
         risk=RiskLevel.low,
         enabled_by_default=True,
@@ -187,6 +187,11 @@ _TOOLS: list[ToolDefinition] = [
                     "minItems": 2,
                     "maxItems": 2,
                     "description": "End [x, y] coordinate",
+                },
+                "material": {
+                    "type": "string",
+                    "enum": ["wood", "steel"],
+                    "description": "Matters only where beams can break (default 'wood' there).",
                 },
                 "width": {"type": "number", "description": "Thickness of the beam"},
                 "kind": {"type": "string", "description": "Semantic label (default 'beam')"},

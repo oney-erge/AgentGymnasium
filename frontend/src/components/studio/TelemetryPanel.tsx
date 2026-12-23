@@ -7,12 +7,20 @@ export interface AttemptScore {
   scorecard: Pick<ScoreCard, 'score_total'> | null
 }
 
+/** A design that needs no model, scored on the same task. */
+export interface Baseline {
+  name: string
+  score: number
+  success: boolean
+}
+
 const AGENT_COLORS = ['var(--agent-a)', 'var(--agent-b)']
 
 interface TelemetryPanelProps {
   agents: AgentInfo[]
   attemptsByAgent: Record<string, AttemptScore[]>
   latest: ScoreCard | null
+  baselines: Baseline[]
   latestAgentName: string
   latestAttemptIndex: number | null
   running: boolean
@@ -25,6 +33,11 @@ function taskMetrics(card: ScoreCard): [string, string][] {
     ['Crate progress', `${Math.round((m.goal_progress ?? 0) * 100)}%`],
     ['Falls', count(m.falls)],
     ['Built parts', count(m.parts_used)],
+  ]
+  if (card.reward === 'load_bridge') return [
+    ['Carried across', `${Math.round((m.carried ?? 0) * 100)}%`],
+    ['Cost (cheapest known)', `${count(m.cost)} (${count(m.best_cost)})`],
+    ['Highest beam load', `${Math.round((m.peak_load ?? 0) * 100)}% of strength`],
   ]
   if (card.reward === 'sorting_accuracy') return [
     [m.bins_matchable ? 'Correctly sorted' : 'Contained', `${count(m.bins_matchable ? m.bins_correct : m.bins_in_target)} / ${count(m.sortable_items)}`],
@@ -43,6 +56,7 @@ export function TelemetryPanel({
   agents,
   attemptsByAgent,
   latest,
+  baselines,
   latestAgentName,
   latestAttemptIndex,
   running,
@@ -50,7 +64,14 @@ export function TelemetryPanel({
   return (
     <>
       <Card title="Score over Attempts">
+        <div style={{ width: '100%', display: 'grid', gap: 6 }}>
         <Sparkline agents={agents} attemptsByAgent={attemptsByAgent} />
+        {baselines.length > 0 && (
+          <span title="The same task, scored for designs that no model made" style={{ fontSize: 11, color: 'var(--text-2)' }}>
+            Without a model: {baselines.map((b) => `${b.name.toLowerCase()} ${b.score.toFixed(0)}`).join(' · ')}
+          </span>
+        )}
+        </div>
       </Card>
       <Card title="Task metrics" borderLeft>
         <div style={{ display: 'grid', gap: 3, width: '100%' }}>

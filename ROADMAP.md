@@ -6,20 +6,15 @@ teachers can use a recorded run to show what an agent did and why it failed.
 
 ## Next
 
-The main weakness now is that the challenges are easy for a good model. For
-example, the beams in Bridge Builder are fixed in place and never break, so a
-single long beam solves it. Therefore, the next work is about making a score say
-more about the model:
+The older challenges are easy for a good model. For example, the beams in Bridge
+Builder never break, so a single long beam solves it. Load Bridge is the first
+one where the supports and the material have to be chosen, and where every
+version number is a new task. The next steps build on it:
 
-1. A bridge challenge where beams have weight, cost and a breaking strength, so
-   that the supports and the material have to be chosen.
-2. Held-out variations of each challenge, e.g. another crate mass or a wider
-   ravine, to check that an approach carries over.
-3. Reference scores next to every model score: doing nothing, a trivial design
-   and the scripted solution.
-4. A small table of local models on these challenges, including the ones that
-   failed.
-5. A bridge comparison that opens in the browser without installing anything.
+1. A small table of local models on Load Bridge, including the ones that failed.
+2. A bridge comparison that opens in the browser without installing anything.
+3. Versions for the sorter and the crawler, so that they can also be tried on
+   tasks nobody has tuned a design for.
 
 ## Later
 

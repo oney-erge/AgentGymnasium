@@ -336,6 +336,7 @@ def _mutate(design: DesignSpec, agent_id: str, tool: str, args: dict) -> bool:
                 size=[length or 1.0],
                 angle=angle,
                 static=True,
+                material=args.get("material", "metal"),
                 color=args.get("color"),
                 kind=args.get("kind") or "beam",
                 created_by=agent_id,
