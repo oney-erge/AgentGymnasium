@@ -17,7 +17,7 @@ from agentgymnasium.core.schemas.setup import (
     CollaborationMode,
     LaunchConfig,
 )
-from agentgymnasium.services.preset_service import get_scenario_preset
+from agentgymnasium.services.preset_service import get_scenario_preset, task_text
 from agentgymnasium.services.run_service import record_launch_config
 
 # Delay between streamed tool_call events so the UI sees them arrive one at a
@@ -258,7 +258,7 @@ class RunManager:
                 state.finished = True
 
     async def _run_inner(self, run_id: str, config: LaunchConfig) -> None:
-        objective = config.scenario.objective or config.scenario.preset
+        objective = task_text(config.scenario)
         preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
         project_name = config.project_name
         if preset is not None and project_name in (

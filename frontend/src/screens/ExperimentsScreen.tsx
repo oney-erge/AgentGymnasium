@@ -30,6 +30,8 @@ export function ExperimentsScreen() {
   const [error, setError] = useState<string | null>(null)
 
   const selected = records.find((record) => record.id === selectedId) ?? records[0]
+  // Experiments saved before task versions existed have none.
+  const versioned = selected?.cells.some((cell) => cell.version) ?? false
   const active = records.some((record) => record.status === 'queued' || record.status === 'running')
 
   const refresh = useCallback(async () => {
@@ -318,11 +320,11 @@ export function ExperimentsScreen() {
               <section style={panel()}>
                 <h2 style={title()}>Trials</h2>
                 <table style={table()}>
-                  <thead><tr><Th>Model</Th><Th>Seed</Th><Th>Repeat</Th><Th>Status</Th><Th>Score</Th><Th>Result</Th></tr></thead>
+                  <thead><tr><Th>Model</Th>{versioned && <Th>Version</Th>}<Th>Seed</Th><Th>Repeat</Th><Th>Status</Th><Th>Score</Th><Th>Result</Th></tr></thead>
                   <tbody>
                     {selected.cells.map((cell) => (
                       <tr key={cell.id}>
-                        <Td>{cell.model_label}</Td><Td>{cell.seed}</Td><Td>{cell.repeat_index + 1}</Td>
+                        <Td>{cell.model_label}</Td>{versioned && <Td>{cell.version}</Td>}<Td>{cell.seed}</Td><Td>{cell.repeat_index + 1}</Td>
                         <Td>{cell.status}</Td><Td>{cell.score?.toFixed(1) ?? '—'}</Td>
                         <Td>
                           {cell.trace_run_id ? (

@@ -78,6 +78,31 @@ An offline Windows run of this exact pack completed six cells. Both scripted
 variants scored 80 on seeds 7, 11, and 42, so all three paired comparisons
 were ties. This is an example of the output, not a model leaderboard.
 
+### Models on the Load Bridge
+
+Each model got versions 0 to 3 of the Load Bridge and at most three designs per version. The table
+shows the score of the first design and, after the arrow, the best of the three:
+
+| Design by | Version 0 | Version 1 | Version 2 | Version 3 |
+|---|---|---|---|---|
+| Claude Sonnet 5.6 | 100 | 100 | broke, 9.5 → 100 | 100 |
+| Claude Haiku 5.5 | 93.8 | 91.6 → 99.4 | 99.5 | 95.9 → 99.4 |
+| Claude Haiku 4.5 | 97.2 → 100 | broke, 22.4 → 60 | 60 → 77.5 | 60 → 97 |
+| No model: one long steel beam | broke, 18.7 | broke, 16.4 | broke, 24.4 | broke, 24.9 |
+
+The two newest models solve all four, so this task does not rank them. The older one also gets the
+crate across, but it uses steel where timber would hold, and cost is 40% of the score. Each result is a
+single session, so a difference of a few points between two models means nothing.
+
+The models ran in Claude Code 2.1.240 on December 23, 2026, with only the MCP tools `get_challenge` and
+`try_design`. In one session Haiku 4.5 sent a fourth design (72.9), which is not counted. A session cost
+$0.01 to $0.18. Some of these designs, also the ones that broke, are played side by side in the
+[online demo](https://oneyerge.com/AgentGymnasium/).
+
+[`load-bridge-local.yaml`](examples/load-bridge-local.yaml) runs the same four versions with a local
+model. `versions` in an experiment file repeats the comparison on several tasks; leave the objective
+empty then, because every version has its own text.
+
 ### Local models on the bridge
 
 [`bridge-local-qwen35.yaml`](examples/bridge-local-qwen35.yaml) gives two local

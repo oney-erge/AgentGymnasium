@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import pathlib
 import time
 
 import pytest
+import yaml
 from fastapi import HTTPException
 
+from agentgymnasium.agents import runner
 from agentgymnasium.api import routes_experiments
 from agentgymnasium.core.schemas.experiment import (
     CellStatus,
@@ -563,3 +566,27 @@ def test_experiment_persistence_redacts_all_keys(tmp_path):
     assert "shared-secret" not in raw
     assert "agent-secret" not in raw
     assert "variant-secret" not in raw
+
+
+def test_a_sweep_over_versions_gives_each_its_own_task(tmp_path, monkeypatch):
+    path = pathlib.Path(__file__).parents[2] / "docs/examples/load-bridge-local.yaml"
+    spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+    spec["models"][0]["provider"] = "mock"
+    spec["versions"] = [0, 3]
+    asked = []
+    text = runner.task_text
+    monkeypatch.setattr(runner, "task_text", lambda s: asked.append(text(s)) or asked[-1])
+
+    async def scenario():
+        manager = ExperimentManager(root=tmp_path, runs=RunManager())
+        record = await manager.create(ExperimentSpec.model_validate(spec))
+        return await manager.wait(record.id)
+
+    finished = asyncio.run(scenario())
+    assert [(c.version, c.score) for c in finished.cells] == [(0, 100.0), (3, 100.0)]
+    assert {f"(task version {v})" in " ".join(asked) for v in (0, 3)} == {True}
+
+    # One text for every version would describe the wrong valley.
+    spec["base_config"]["scenario"]["objective"] = "Carry the crate over."
+    with pytest.raises(ValueError, match="objective empty"):
+        asyncio.run(ExperimentManager(root=tmp_path).create(ExperimentSpec.model_validate(spec)))

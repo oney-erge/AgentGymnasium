@@ -2,107 +2,99 @@
 
 # AgentGymnasium
 
-**Watch an agent solve a physics challenge, inspect its changes, and compare results.**
+**A local workbench where physics checks what an AI agent built.**
 
 [![CI](https://github.com/oney-erge/AgentGymnasium/actions/workflows/ci.yml/badge.svg)](https://github.com/oney-erge/AgentGymnasium/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/oney-erge/AgentGymnasium/blob/main/LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://github.com/oney-erge/AgentGymnasium/blob/main/pyproject.toml)
 
-![Qwen3.5 9B, running on a laptop CPU, solves Bridge Builder on its third attempt: the camera follows the crate down the ramp and across the two decks the model built over the ravine, which glow amber under its weight, and the crate reaches the flag](docs/assets/replay.gif)
+[![Four bridges over the same valley carry the same crate. Two hold, and two break under it: one long steel beam, and a timber deck that lies 10 cm lower than the cliff](https://raw.githubusercontent.com/oney-erge/AgentGymnasium/main/docs/assets/load-bridge.webp)](https://oneyerge.com/AgentGymnasium/)
 
-<sub>A real run: Qwen3.5 9B on a laptop CPU, through llama.cpp, on its third attempt (<a href="docs/EXPERIMENTS.md#local-models-on-the-bridge">results</a>). The parts the agent built glow with the force on them.</sub>
+<sub>Three of these bridges were designed by Claude models. <a href="https://oneyerge.com/AgentGymnasium/">Pick the ones that hold</a> in your browser.</sub>
 
 </div>
 
-AgentGymnasium gives an agent a world, a physics engine, and explicit tools to
-build bridges, creatures, machines, and small environments. It validates each
-design change, runs the simulation, records the result, and lets you replay and
-compare attempts.
+AgentGymnasium gives an AI agent something to build, runs the design in a physics
+engine and scores what happened. For example, the agent chooses the spans, the
+columns and the material of a bridge. Then a crate rolls over it. If a beam
+breaks, the agent is told which one and at which load, and it can try again.
 
-Try the [recorded bridge replay](https://oney-physics-replays.hazycow18.chatgpt.site/agentgymnasium.html)
-in your browser. An [experimental Windows x64 preview](https://github.com/oney-erge/AgentGymnasium/releases/tag/preview-windows-2026-10-30)
-contains the latest comparison changes. [Older previews](https://github.com/oney-erge/AgentGymnasium/releases/tag/preview-0.1.2-cross-platform)
-are also available for Linux and macOS. These archives are unsigned and have not
-been run on clean machines.
+A written answer can sound right and still be wrong. Here the score comes from the
+simulation. In the clip, bridges A and B have the same spans, and they were
+designed by two different models. B breaks because its deck is 10 cm lower, so the
+crate drops onto it and presses harder than its weight.
 
-```text
-Choose a challenge -> agent designs -> physics tests -> replay -> score -> next attempt
-```
+It is meant for people who build or compare agents that use tools. The recorded
+runs can also be used in a class to show how a structure fails.
 
-## Quick start
+## Quick Start
+
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, this
+command starts the app and opens it in your browser:
 
 ```bash
-git clone https://github.com/oney-erge/AgentGymnasium.git
-cd AgentGymnasium
-./run.sh            # Linux; macOS: ./run.command
+uvx --from git+https://github.com/oney-erge/AgentGymnasium agentgymnasium
 ```
 
-On Windows, use `.\run.bat`. The launcher installs dependencies and opens the
-challenge screen at **http://localhost:8765**. Node is not needed unless you
-change the frontend.
+Choose Load Bridge and then **Run offline example**. The example is scripted, so it
+needs no model and no API key. To use a real model, connect
+[LocalDeploy](https://github.com/oney-erge/LocalDeploy) or another
+OpenAI-compatible server in the
+[model settings](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/GETTING_STARTED.md#model-connections).
 
-Choose a bridge or sorter case and **Run offline example**. It uses scripted
-tool calls and needs neither a model nor an API key. For a real model,
-connect [LocalDeploy](https://github.com/oney-erge/LocalDeploy) or another
-OpenAI-compatible endpoint; see [provider setup](docs/GETTING_STARTED.md#openai-api-key).
-For a repeatable, model-free comparison, run the [versioned bridge example](docs/EXPERIMENTS.md#headless-sweep).
-Its mock results demonstrate the pipeline, not model intelligence.
+To give the challenges to Claude Code as tools:
 
-## What you can do
+```bash
+claude mcp add agentgymnasium -- uvx --from "agentgymnasium[mcp] @ git+https://github.com/oney-erge/AgentGymnasium" agentgymnasium mcp
+```
 
-![AgentGymnasium Studio replaying a Bridge Builder run: a crate rolls down a ramp and across a bridge to the goal flag while the tool-call log, score card, and design summary update](docs/assets/demo.gif)
+Codex and other MCP clients work too, see
+[the MCP setup](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/GETTING_STARTED.md#let-your-own-agent-solve-the-challenges-mcp).
+The [setup guide](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/GETTING_STARTED.md)
+also covers Docker and installing from a clone.
 
-- Build and replay agent attempts in the Simulation Studio, then compare up to
-  four replays side by side by simulation time. Download a recorded replay as
-  a standalone HTML file or export the underlying run artifacts.
-- Run repeatable model, seed, and prompt experiments with recorded prompts,
-  latency, token usage, configuration, benchmark fingerprints, and scores.
-- Inspect a durable history of attempts, construction steps, physics traces,
-  and explainable scorecards.
-- Use validated tools for building, inspection, physics, and evolution.
-  Invalid tool arguments are rejected before reaching the physics engine.
-- Use the offline Pymunk 2D simulator or the Physical Lab boundary with a mock
-  rover or configured ROS 2 gateway.
+## Challenges
 
 | Challenge | Goal |
 |---|---|
-| Load Bridge | Choose spans, columns, timber and steel so that a heavy crate crosses for the lowest cost. |
-| Bridge Builder | Carry a crate to the goal while staying stable and lean. |
-| Crawl Challenge | Move a creature forward and cross the threshold. |
+| Load Bridge | Choose spans, columns, timber and steel so that a heavy crate crosses for the lowest cost. Every version number is a different valley. |
+| Bridge Builder | Carry a crate to the goal with few parts. |
 | Sorter | Put each ball into the bin that accepts its class. |
+| Crawl Challenge | Build a creature that moves forward with its own motors. |
 | Tiny City | Build a well-spaced, livable small city. |
 
-## What to expect
+## The Studio
 
-AgentGymnasium is an evaluation and simulation environment, not a certified
-robot safety controller. The default 2D simulation runs locally on the CPU and
-does not require a GPU. A real ROS 2 gateway must independently enforce local
-watchdogs, actuator limits, collision avoidance, and an emergency stop.
-Model requests currently contain text and tools; the rendered replay is for the
-human observer. The starter challenge pack is experimental and does not yet
-provide validated reference solutions.
+![The Studio replays a bridge run: a crate rolls down a ramp and across a bridge to the flag while the tool calls, the score and the design summary are shown beside it](https://raw.githubusercontent.com/oney-erge/AgentGymnasium/main/docs/assets/demo.gif)
 
-The standard launchers also provide `doctor`, `repair`, `docker`, `logs`,
-and `stop`. Docker binds the UI to loopback and persists run data in a named
-volume. See [Setup and automation](docs/GETTING_STARTED.md) for manual setup,
-headless runs, experiment sweeps, and provider variables.
+- Replay every attempt with its tool calls, its score and the reason for it.
+- See what a design made without a model scores on the same task.
+- Compare up to four runs side by side.
+- Run several models, seeds and task versions with one file, and get the paired
+  differences with confidence intervals.
+- Save a replay as one HTML file that opens without the app.
 
-Existing Agentarium users retain command, environment-variable, and run-data
-compatibility. The Docker volume name changed; see
-[migration details](docs/GETTING_STARTED.md#launcher-and-migration-details)
-before upgrading an existing installation.
+## What to Expect
+
+The newest Claude models solve the Load Bridge with one or two designs, so it does
+not rank them. An older one crosses the same valleys but often pays too much. All
+results, also the bridges that broke, are in
+[Experiments](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/EXPERIMENTS.md#models-on-the-load-bridge).
+
+The simulation is in 2D and runs on the CPU. Beams bend as simply supported beams,
+and columns do not buckle, so it is not a tool to design a real bridge. The model
+gets text and tool results, not pictures.
 
 ## Documentation
 
 | Guide | Use it for |
 |---|---|
-| [Setup and automation](docs/GETTING_STARTED.md) | Model connections, migration, and development |
-| [Architecture](docs/ARCHITECTURE.md) | Components, tool boundary, providers, and invariants |
-| [Experiments](docs/EXPERIMENTS.md) | Reproducible model matrices, statistics, and artifacts |
-| [Embodiment](docs/EMBODIMENT.md) | Mock and ROS 2 adapters, safety state, and gateway contract |
-| [Examples](docs/examples/) | Exported reports and scorecards |
-| [Releasing](docs/RELEASING.md) | How a version is released, and the earlier Windows previews |
-| [Roadmap](ROADMAP.md) | Direction, next work and known limits |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+| [Setup and automation](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/GETTING_STARTED.md) | Installing, model connections, MCP and development |
+| [Experiments](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/EXPERIMENTS.md) | Results, model comparisons and saved files |
+| [Architecture](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/ARCHITECTURE.md) | Components, tool rules and invariants |
+| [Embodiment](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/EMBODIMENT.md) | The mock rover and the ROS 2 gateway contract |
+| [Roadmap](https://github.com/oney-erge/AgentGymnasium/blob/main/ROADMAP.md) | Direction, next work and known limits |
+| [Changelog](https://github.com/oney-erge/AgentGymnasium/blob/main/CHANGELOG.md) | What changed in each version |
+| [Releasing](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/RELEASING.md) | How a version is released |
 
 Apache-2.0. Built by [Oney Erge](https://oneyerge.com).

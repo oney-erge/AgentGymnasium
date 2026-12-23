@@ -10,6 +10,9 @@ rules.
 - Load Bridge, a challenge where beams have weight, cost and a strength at which
   they break. Any version number gives a new valley, river and crate, and full
   marks need the cheapest design.
+- An online page, [Pick the bridge that holds](https://oneyerge.com/AgentGymnasium/),
+  which plays designs by several models side by side.
+- `versions` in an experiment file, to compare models over several task versions.
 - Scores of designs made without a model (nothing, a first idea, the scripted
   example) next to a run's own score.
 - `agentgymnasium` without a command starts the app and opens the browser. If the
@@ -38,6 +41,8 @@ rules.
   crawl and sorter challenges.
 - A newer pymunk (7.4) changed the physics. The version is now pinned and recorded
   with every run.
+- An experiment file without an objective gave the agent the challenge's id instead
+  of its text.
 - Run history could show a placeholder score for a moment, e.g. 247 for an 80.
 - Unknown API paths returned the web page instead of an error.
 - Recovered runs showed a score that was not saved, and a failed setup could keep

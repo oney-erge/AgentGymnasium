@@ -41,7 +41,11 @@ from agentgymnasium.core.schemas.setup import (
 )
 from agentgymnasium.core.schemas.toolcall import BuildStepRecord, ToolCallRecord, ToolCallStatus
 from agentgymnasium.engines import get_engine
-from agentgymnasium.services.preset_service import get_scenario_preset, get_world_template
+from agentgymnasium.services.preset_service import (
+    get_scenario_preset,
+    get_world_template,
+    task_text,
+)
 from agentgymnasium.services.run_service import (
     create_run_from_design,
     get_trace,
@@ -810,7 +814,7 @@ async def run_agent_attempt(
     if provider is None:
         raise ValueError(f"unknown provider: {agent.provider.value}")
 
-    objective = config.scenario.objective or config.scenario.preset
+    objective = task_text(config.scenario)
 
     # Build the starting world first so the prompt can describe it and the agent
     # has a concrete, non-empty design to extend.
@@ -1082,7 +1086,7 @@ async def run_cooperative_attempt(
 
     attempt_id = f"attempt_{uuid.uuid4().hex[:8]}"
 
-    objective = config.scenario.objective or config.scenario.preset
+    objective = task_text(config.scenario)
 
     preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
     enabled_names = _offered_tools(config, preset)
