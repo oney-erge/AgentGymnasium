@@ -6,6 +6,8 @@ those must parse correctly, and the defaults must stay backwards-compatible.
 
 import socket
 
+import pytest
+
 from agentgymnasium.cli import _build_parser, _port_in_use
 
 
@@ -15,7 +17,7 @@ def test_serve_launcher_flags():
     assert args.reload is False
     assert args.open_browser is True
     assert args.host == "127.0.0.1"
-    assert args.port == 8765
+    assert args.port is None  # the default port, or the next free one
 
 
 def test_serve_defaults():
@@ -40,6 +42,7 @@ def test_open_waits_for_health_on_the_selected_bind_address(monkeypatch):
     from agentgymnasium import cli
 
     opened = []
+    monkeypatch.setenv("AGENTGYMNASIUM_ALLOWED_HOSTS", "testserver")  # restored afterwards
     monkeypatch.setattr(cli, "_port_in_use", lambda *_: False)
     monkeypatch.setattr(cli, "_open_when_ready", lambda url, health: opened.append((url, health)))
     monkeypatch.setattr(cli.uvicorn, "run", lambda *args, **kwargs: None)
@@ -111,3 +114,35 @@ def test_is_agentgymnasium_reads_the_service_field(monkeypatch):
         cli.urllib.request, "urlopen", lambda *a, **k: _Resp(b'{"status": "ok", "instance": "ybm-control"}')
     )
     assert cli._is_agentgymnasium("127.0.0.1", 8765) is False
+
+
+def _served(monkeypatch, argv, busy, ours=False):
+    """Run ``main`` without a server; return (ports served, browser urls opened)."""
+    from agentgymnasium import cli
+
+    served, opened = [], []
+    monkeypatch.setattr(cli, "_port_in_use", lambda _, port: port in busy)
+    monkeypatch.setattr(cli, "_is_agentgymnasium", lambda *_: ours)
+    monkeypatch.setattr(cli, "_open_when_ready", lambda url, _: opened.append(url))
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(cli.uvicorn, "run", lambda *_, **kw: served.append(kw["port"]))
+    cli.main(argv)
+    return served, opened
+
+
+def test_no_command_serves_and_opens_the_browser(monkeypatch):
+    assert _served(monkeypatch, [], busy=set()) == ([8765], ["http://localhost:8765"])
+
+
+def test_no_command_shows_the_copy_that_is_already_running(monkeypatch):
+    assert _served(monkeypatch, [], busy={8765}, ours=True) == ([], ["http://localhost:8765"])
+
+
+def test_default_port_moves_on_when_another_program_has_it(monkeypatch):
+    served, _ = _served(monkeypatch, ["serve"], busy={8765, 8766})
+    assert served == [8767]
+
+
+def test_an_explicit_busy_port_is_not_swapped(monkeypatch):
+    with pytest.raises(SystemExit):
+        _served(monkeypatch, ["serve", "--port", "9000"], busy={9000})

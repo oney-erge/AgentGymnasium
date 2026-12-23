@@ -10,8 +10,7 @@ from agentgymnasium.tools.apply import apply_tool_call
 from agentgymnasium.tools.registry import get_tool
 
 _ALL = [
-    "set_density", "set_gravity", "add_sensor", "set_controller",
-    "mutate_design", "repair_invalid_design", "get_state", "create_body",
+    "set_density", "set_gravity", "get_state", "create_body",
 ]
 
 
@@ -52,22 +51,13 @@ def test_set_gravity_honored_by_engine():
     assert space.gravity.y == pytest.approx(-20.0)
 
 
-def test_experimental_tools_rejected_not_silent_noop():
+def test_a_tool_that_does_not_exist_is_rejected():
     d = _design_with_body()
-    for tool in ("add_sensor", "set_controller", "mutate_design", "repair_invalid_design"):
-        r = apply_tool_call(d, agent_id="a", tool=tool, args={}, enabled_tools=_ALL)
-        assert r.record.status.value.lower() == "rejected", tool
-        assert "experimental" in (r.record.error or ""), tool
-        assert r.mutated is False
-
-
-def test_experimental_tools_off_by_default():
-    for tool in ("add_sensor", "set_controller", "set_collision_group",
-                 "mutate_design", "repair_invalid_design"):
-        d = get_tool(tool)
-        assert d is not None
-        assert d.status.value == "experimental", tool
-        assert d.enabled_by_default is False, tool
+    r = apply_tool_call(d, agent_id="a", tool="add_sensor", args={}, enabled_tools=[*_ALL, "add_sensor"])
+    assert r.record.status.value.lower() == "rejected"
+    assert "unknown tool" in (r.record.error or "")
+    assert r.mutated is False
+    assert get_tool("add_sensor") is None
 
 
 def test_inspection_tools_marked_and_dont_mutate():

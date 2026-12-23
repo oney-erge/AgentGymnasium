@@ -168,7 +168,8 @@ export interface ScenarioPreset {
   default_world: string
   required_tools: string[]
   recommended_tools: string[]
-  goal?: Record<string, number | string>
+  forbidden_tools?: string[]
+  goal?: Record<string, number | string | string[]>
   // Alternate scoring goals for this same challenge/world (e.g. City
   // Builder's Boomtown/Budget/Balanced/Green goals). Empty for every
   // challenge that has only one reward.

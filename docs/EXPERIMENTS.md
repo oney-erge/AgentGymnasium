@@ -96,7 +96,7 @@ The scripted example also scores 80. Both models delivered the crate within thre
 attempts. The 9B's third attempt: two fixed decks across the gap, and the crate
 rolls down the ramp, over them and past the flag (the decks glow with its weight):
 
-![Qwen3.5 9B's third bridge attempt, run on a laptop CPU: the crate rolls down the ramp and across the two decks the model built over the ravine, which glow amber under its weight, and reaches the flag](assets/qwen35-9b-bridge.gif)
+![Qwen3.5 9B's third bridge attempt, run on a laptop CPU: the crate rolls down the ramp and across the two decks the model built over the ravine, which glow amber under its weight, and reaches the flag](assets/replay.gif)
 
 Before the agent was told the real ground and sizes, neither model got the crate
 across (best scores 24.6 for the 4B and 49.7 for the 9B). Three things in what the

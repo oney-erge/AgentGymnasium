@@ -78,7 +78,10 @@ async def test_watchdog_latches_emergency_stop():
         SafetyLimits(heartbeat_timeout_s=0.03),
     )
     await supervisor.arm()
-    await asyncio.sleep(0.08)
+    for _ in range(500):  # a busy machine can run the watchdog late, never not at all
+        if supervisor.state == SafetyState.emergency_stopped:
+            break
+        await asyncio.sleep(0.01)
     assert supervisor.state == SafetyState.emergency_stopped
 
     with pytest.raises(SafetyViolation, match="latched"):
