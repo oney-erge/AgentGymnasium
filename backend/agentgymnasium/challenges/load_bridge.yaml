@@ -1,0 +1,39 @@
+id: load_bridge
+name: Load Bridge
+tagline: Carry a heavy crate on beams that can break, for as little as possible.
+tags:
+  - Construction
+  - Transport
+generator: load_bridge
+objective: >-
+  A round {mass} kg crate rolls off the left cliff at x={left:g}, y={height:g}. Bridge the valley to
+  the right cliff at x={right:g}, y={height:g}, so that the crate reaches the flag at x={flag:g}
+  (task version {version}). Everything is built with add_beam, and here beams have weight and can
+  break. Timber (material "wood") weighs {wood_kg:g} kg/m, breaks at a bending moment of
+  {wood_knm:g} kN m and costs {wood_cost:g} per metre. Steel (material "steel") weighs
+  {steel_kg:g} kg/m, breaks at {steel_knm:g} kN m and costs {steel_cost:g} per metre. A deck beam
+  has to rest on a cliff or on a column at both ends, within 0.25 m. A column is a vertical beam
+  that ends right under the deck and stands on the valley floor (y=0), but not in the river
+  between x={river_0:g} and x={river_1:g}. Each stretch between two supports bends on its own
+  as a simply supported beam, and columns do not buckle. Leave about 10% to spare, because a crate
+  that bumps presses harder than its weight. Cheaper is better: the cheapest known design costs
+  {best:g}.
+reward: load_bridge
+default_world: load_ravine
+required_tools:
+  - add_beam
+  - run_simulation
+recommended_tools:
+  - inspect_score
+# Anything else would hold the crate up for free.
+forbidden_tools:
+  - create_body
+  - add_ramp
+  - add_ball
+  - add_bin
+  - add_joint
+  - add_motor
+  - set_material
+  - set_friction
+  - set_density
+  - set_gravity

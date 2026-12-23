@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Container
 
 import pymunk
 
@@ -153,9 +154,9 @@ def effective_gravity(design: DesignSpec, world: WorldConfig) -> float:
 
 
 def build_space(
-    design: DesignSpec, world: WorldConfig
+    design: DesignSpec, world: WorldConfig, skip: Container[str] = ()
 ) -> tuple[pymunk.Space, dict[str, pymunk.Body]]:
-    """Construct a pymunk Space from a DesignSpec + WorldConfig.
+    """Construct a pymunk Space from a DesignSpec + WorldConfig, without the bodies in ``skip``.
 
     Returns the space and a mapping of body id -> pymunk.Body.
     """
@@ -177,6 +178,8 @@ def build_space(
         space.add(ground_segment)
 
     for spec in design.bodies:
+        if spec.id in skip:
+            continue
         body = _make_body(spec)
         shape = _make_shape(body, spec)
         space.add(body, shape)

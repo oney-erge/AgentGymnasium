@@ -124,6 +124,7 @@ class LLMConnectionConfig(BaseModel):
 
 class ScenarioConfig(BaseModel):
     preset: str  # required
+    version: int = 0  # which task, for challenges that come in versions
     objective: str = ""
     reward: str = "distance_plus_stability"
 

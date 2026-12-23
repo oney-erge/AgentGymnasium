@@ -7,6 +7,11 @@ rules.
 
 ### Added
 
+- Load Bridge, a challenge where beams have weight, cost and a strength at which
+  they break. Any version number gives a new valley, river and crate, and full
+  marks need the cheapest design.
+- Scores of designs made without a model (nothing, a first idea, the scripted
+  example) next to a run's own score.
 - `agentgymnasium` without a command starts the app and opens the browser. If the
   default port is taken by another program, the next free one is used.
 - An MCP server (`agentgymnasium mcp`), so that Claude Code, Codex or another

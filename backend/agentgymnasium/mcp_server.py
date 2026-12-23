@@ -32,14 +32,17 @@ def list_challenges() -> list[dict[str, Any]]:
 
 
 @server.tool()
-def get_challenge(challenge_id: str) -> dict[str, Any]:
-    """The world you start from, its goal, and the building tools with their argument schemas."""
-    return evaluate.describe(challenge_id)
+def get_challenge(challenge_id: str, version: int = 0) -> dict[str, Any]:
+    """The world you start from, its goal, and the building tools with their argument schemas.
+
+    load_bridge comes in versions: each number is a different valley, river and crate.
+    """
+    return evaluate.describe(challenge_id, version)
 
 
 @server.tool()
 def try_design(
-    challenge_id: str, tool_calls: list[dict[str, Any]], model: str = ""
+    challenge_id: str, tool_calls: list[dict[str, Any]], model: str = "", version: int = 0
 ) -> dict[str, Any]:
     """Build a design and simulate it once, from a fresh world.
 
@@ -47,7 +50,9 @@ def try_design(
     from get_challenge. Returns the score, why calls were rejected, where movable things ended
     up, and a run_id. Pass your model name so the result is labelled in run history.
     """
-    return evaluate.evaluate(challenge_id, tool_calls, provider="mcp", model=model or None)
+    return evaluate.evaluate(
+        challenge_id, tool_calls, provider="mcp", model=model or None, version=version
+    )
 
 
 @server.tool()

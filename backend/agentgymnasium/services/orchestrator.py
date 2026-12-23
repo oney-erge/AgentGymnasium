@@ -259,7 +259,7 @@ class RunManager:
 
     async def _run_inner(self, run_id: str, config: LaunchConfig) -> None:
         objective = config.scenario.objective or config.scenario.preset
-        preset = get_scenario_preset(config.scenario.preset)
+        preset = get_scenario_preset(config.scenario.preset, config.scenario.version)
         project_name = config.project_name
         if preset is not None and project_name in (
             "",

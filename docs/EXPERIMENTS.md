@@ -210,7 +210,7 @@ The legacy energy metric sums travel along the two axes in meters.
 ## Starter physics cases
 
 The experimental `starter-physics-v2` pack contains bridge and sorter cases at
-three fixed gravity values. The home screen can run each case with the scripted
+three fixed gravity values, and versions of the Load Bridge. The home screen can run each case with the scripted
 mock provider or open its configuration for a model. These are documented
 physical instances, not validated reference solutions or a general leaderboard.
 Each case uses one attempt, a 60-second simulation budget, and the default tools
@@ -226,31 +226,29 @@ provider seed for a matched comparison; modifying task, tools, or constraints
 creates a different experiment even if its project name still mentions the pack.
 The provider seed is a request to the endpoint, not a guarantee of repeatability.
 
-### Establishing reference results
+### Load Bridge versions
 
-The mock agent contains candidate bridge and sorter designs, but a candidate is
-not an established solution. To collect evidence for each case, first start the
-local server, then run the following from the repository root:
+`load_bridge-<number>` is a case for any number, and the home screen lists the first five. A number
+fixes the valley, the river and the crate, so a high number that nobody has worked on tests whether an
+approach carries over to a new task. The beams follow the simply supported beam formulas, and on a
+flat deck the simulation measured 92 to 98% of the moment that they give for the crate's weight.
 
-```bash
-mkdir -p runs/starter-reference-v2
-for case in bridge_builder-light bridge_builder-standard bridge_builder-strong \
-            sorter-light sorter-standard sorter-strong; do
-  curl -fsS "http://127.0.0.1:8765/api/challenge-pack/$case" \
-    -o "runs/starter-reference-v2/$case.json"
-  uv run agentgymnasium run --config "runs/starter-reference-v2/$case.json" --seed 7 \
-    > "runs/starter-reference-v2/$case-result.json"
-done
-```
+Full marks need the cost of the cheapest design found by searching every column position on a 10 cm
+grid with 10% spare strength. The test suite simulates that design for several versions. A design
+that uses up the spare strength can be slightly cheaper, and it also gets 100.
 
-The script requests the built-in mock provider and runs six simulations; it is
-not a model evaluation. Retain each resolved configuration, run output, saved
-trace, scorecard, tool calls, source revision, Python and physics-engine versions,
-and benchmark fingerprint. Inspect the replay and tool errors as well as the
-score. Repeat on the intended supported platforms before publishing expected
-outcomes or tolerances. An unsuccessful case is evidence to investigate, not a
-successful reference solution. Historical recordings made with other budgets
-and configurations are not results for this pack.
+### Scores without a model
 
-Experiment records live under `runs/experiments/`; ordinary run data is indexed
-in `runs/agentgymnasium.db` and stored under `runs/<trace_run_id>/`.
+The studio shows what designs made without a model score on the same task, below the score chart:
+
+| Task | Do nothing | First idea | Scripted example |
+|---|---|---|---|
+| Load Bridge, version 0 | 0 | 19 (one long steel beam) | 100 |
+| Bridge Builder | 24 | | 80 |
+| Sorter | 0 | 50 (one ramp) | 100 |
+| Crawl Challenge | 0 | | 100 |
+
+They are simulated on the run's own world, and `GET /api/runs/<run_id>/baselines` returns them.
+
+In the data folder, experiment records are in `experiments/`, and ordinary runs are indexed in
+`agentgymnasium.db` and stored under `<trace_run_id>/`.

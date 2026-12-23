@@ -45,7 +45,8 @@ flowchart TD
 | Schemas | `backend/agentgymnasium/core/schemas` | Pydantic v2 models for launches, models, experiments, designs, traces, scores, tools, and embodiment. |
 | Tools | `backend/agentgymnasium/tools` | Registry of 19 tools + the single `apply_tool_call` mutation chokepoint. |
 | MCP | `backend/agentgymnasium/mcp_server.py`, `services/evaluate.py` | The challenges as MCP tools for an outside agent, with the same rules and scoring as a launched run. |
-| Engines | `backend/agentgymnasium/engines` | `EngineAdapter` base + Pymunk2D engine producing engine-neutral traces. |
+| Engines | `backend/agentgymnasium/engines` | `EngineAdapter` base + Pymunk2D engine producing engine-neutral traces. `pymunk2d/beams.py` breaks a beam when the load on a span passes its strength. |
+| Beam model | `backend/agentgymnasium/core/structures.py` | Weight, cost, strength, supports and bending moments. The engine, the scoring and the version generator (`services/load_bridge.py`) all use it. |
 | Agents | `backend/agentgymnasium/agents` | Providers (mock / localdeploy / OpenAI-compatible / manual), prompts, and the attempt runner. |
 | Services | `backend/agentgymnasium/services` | Run/experiment orchestration, scoring, presets, durable storage, exports, embodiment supervision and episodes. |
 | API | `backend/agentgymnasium/api` | Routers for setup, tools, presets, runs, experiments, embodiments, exports, and WebSocket. `security.py` refuses other host names and changes sent from other sites; typed API keys stay in memory (`services/api_keys.py`). |
@@ -141,6 +142,7 @@ reward** maps that to `(score_total, success, summary)`:
 | Reward | Used by | Idea |
 | --- | --- | --- |
 | `bridge_transport` | Bridge Builder | Goal progress + reaching the goal zone + stability − falls − excess-part penalty. |
+| `load_bridge` | Load Bridge | 60 for a crossing where every beam holds, up to 40 for a low cost; otherwise how far the bridge carried the crate. |
 | `crawl_locomotion` | Crawl | Progress to the threshold line and crossing it, minus falls; 100 at most. |
 | `sorting_accuracy` | Sorter | Share of balls in their matching bin; passes only when all are. |
 | `city_score` | Tiny City | Structure count + spread + nearest-neighbour spacing (livability) + stability. |
@@ -158,6 +160,20 @@ The `rules` decide what counts at all. `subject` names the object that is scored
 a second object cannot stand in for it. `no_loose_parts` requires everything that
 moves to be joined to something fixed. `creature_only` requires a motor-driven
 creature that is not joined to the scenery. A design that breaks a rule scores 0.
+
+### Challenges that come in versions
+
+A challenge YAML can name a `generator`. `get_scenario_preset(id, version)` then fills in the
+objective, the goal and the starting objects for that number (`scenario.version` in a launch
+configuration). Load Bridge uses this: every number is another valley, river and crate, and the
+generator also searches for the cheapest design, which sets full marks. Its beams set
+`bearing_beams` in the goal, and each deck span is then a simply supported beam: the bending moment
+from its own weight and the measured contact force of the crate (averaged over 0.1 s) is compared
+with its strength. Columns do not buckle, beams do not sag, and joints between beams carry no
+moment.
+
+`evaluate.baselines` simulates what designs made without a model score on a task: nothing at all,
+a first idea that falls short, and the scripted example. The studio and `get_challenge` show them.
 Each known way of cheating is a test in `backend/tests/test_challenge_rules.py`.
 
 ## Multi-agent modes

@@ -38,6 +38,10 @@ const PRESET_IMAGES: Record<string, { src: string; alt: string }> = {
     src: '/presets/bridge-builder.png',
     alt: 'Side-view render: a crate on a ramp beside a gap, with a goal flag on the far platform',
   },
+  load_bridge: {
+    src: '/presets/load-bridge.png',
+    alt: 'Side-view render: a crate rolling over a deck of timber and steel beams on columns above a river',
+  },
   crawl_challenge: {
     src: '/presets/crawl-challenge.png',
     alt: 'Side-view render: a creature seed body on a hill path with a goal flag ahead',

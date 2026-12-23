@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Container
+
 import pymunk
 
 from agentgymnasium.core.schemas.design import BodyShape, DesignSpec
@@ -15,6 +17,7 @@ from agentgymnasium.core.schemas.trace import (
     stable_visual_seed,
 )
 from agentgymnasium.engines.base import EngineAdapter
+from agentgymnasium.engines.pymunk2d.beams import BearingBeams
 from agentgymnasium.engines.pymunk2d.builder import GROUND_ID, build_space, valid_ground_spans
 
 # Hard cap on physics steps to keep simulations (and tests) fast.
@@ -39,10 +42,14 @@ class Pymunk2DEngine(EngineAdapter):
         duration_seconds: float,
         dt: float = 1 / 60,
     ) -> EpisodeTrace:
-        space, bodies = build_space(design, world)
+        beams = BearingBeams(design, dt)
+        space, bodies = build_space(design, world, skip=beams.specs)
+        beams.add_to(space, bodies)
+        pieces = beams.pieces
+        bodies.update({piece: body for piece, (body, _, _) in pieces.items()})
 
         # Only dynamic (non-static) bodies are recorded per frame.
-        dynamic_ids = [spec.id for spec in design.bodies if not spec.static]
+        dynamic_ids = [*(spec.id for spec in design.bodies if not spec.static), *pieces]
 
         total_steps = int(duration_seconds / dt)
         total_steps = max(0, min(total_steps, _MAX_STEPS))
@@ -61,7 +68,7 @@ class Pymunk2DEngine(EngineAdapter):
             dt=dt,
             gravity_mps2=float(space.gravity.y),
             kill_y=design.metadata.get("kill_y"),
-            world_static=self._build_static(design, world),
+            world_static=self._build_static(design, world, beams.specs),
             body_meta={
                 spec.id: BodyMeta(
                     shape=spec.shape.value
@@ -78,8 +85,13 @@ class Pymunk2DEngine(EngineAdapter):
                         label=spec.kind,
                     ),
                 )
-                for spec in design.bodies
-                if not spec.static
+                for spec in (
+                    *(spec for spec in design.bodies if not spec.static),
+                    *(
+                        beam.model_copy(update={"id": piece, "size": [length]})
+                        for piece, (_, length, beam) in pieces.items()
+                    ),
+                )
             },
             joints=[
                 JointMeta(
@@ -137,6 +149,11 @@ class Pymunk2DEngine(EngineAdapter):
             a, b = touching(arbiter)
             impulse = arbiter.total_impulse.length
             force = impulse / dt if dt > 0 else 0.0
+            if pieces and dt > 0:
+                for piece, other in ((a, b), (b, a)):
+                    if piece in pieces and other in bodies:
+                        down = abs(arbiter.total_impulse.y) / dt
+                        beams.push(piece, down, bodies[other].position.x)
             first, second = (a, b) if a <= b else (b, a)
             if first != GROUND_ID and force > peak_force.get(first, 0.0):
                 peak_force[first] = force
@@ -286,6 +303,10 @@ class Pymunk2DEngine(EngineAdapter):
                 for bid, force in peak_force.items()
                 if force >= _LOAD_SHOWN * LOAD_FULL_N
             }
+            # For a beam that can break, the load is the share of its strength in use.
+            for piece in pieces:
+                loads.pop(piece, None)
+            loads.update(beams.take_loads())
             peak_force.clear()
             events = [*(events or []), *(
                 {"type": "payload_supported", "body_id": body_id, "support_id": support_id}
@@ -301,6 +322,7 @@ class Pymunk2DEngine(EngineAdapter):
         last_recorded = 0
         for step in range(1, total_steps + 1):
             space.step(dt)
+            pending_events[:0] = beams.step()
             if step % record_every == 0:
                 events = pending_events[:16] + state_events()
                 pending_events.clear()
@@ -316,7 +338,9 @@ class Pymunk2DEngine(EngineAdapter):
         return trace
 
     @staticmethod
-    def _build_static(design: DesignSpec, world: WorldConfig) -> list[StaticProp]:
+    def _build_static(
+        design: DesignSpec, world: WorldConfig, moving: Container[str] = ()
+    ) -> list[StaticProp]:
         props: list[StaticProp] = []
         map_width = float(world.map_size[0]) if world.map_size else 32.0
         spans = valid_ground_spans(design, map_width)
@@ -330,7 +354,7 @@ class Pymunk2DEngine(EngineAdapter):
                 )
             )
         for spec in design.bodies:
-            if spec.static:
+            if spec.static and spec.id not in moving:
                 shape_name = (
                     spec.shape.value if isinstance(spec.shape, BodyShape) else str(spec.shape)
                 )

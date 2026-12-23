@@ -8,6 +8,7 @@ from agentgymnasium.agents.base import (
     ProviderStatus,
     StructuredOutputResult,
 )
+from agentgymnasium.services import load_bridge
 
 
 def _body(bid: str, shape: str, pos: list[float], kind: str, **extra: object) -> dict:
@@ -238,6 +239,22 @@ _CITY_BUILDER_TOOL_CALLS = [
 ]
 
 
+_SCRIPTED = {
+    "bridge_builder": _BRIDGE_TOOL_CALLS,
+    "crawl_challenge": _CRAWL_TOOL_CALLS,
+    "sorter": _SORTER_TOOL_CALLS,
+    "tiny_city_preview": _CITY_TOOL_CALLS,
+    "city_builder": _CITY_BUILDER_TOOL_CALLS,
+}
+
+
+def scripted_calls(challenge_id: str, version: int = 0) -> list[dict]:
+    """The scripted example for a challenge, as tool calls."""
+    if challenge_id == "load_bridge":
+        return [*load_bridge.reference_calls(version), {"tool": "run_simulation", "args": {}}]
+    return _SCRIPTED[challenge_id]
+
+
 def _objective_from_user_prompt(user: str) -> str:
     prompt = user.lower()
     marker = "achieve:"
@@ -256,6 +273,9 @@ def _calls_for_prompt(system: str, user: str) -> list[dict]:
     # Cooperative prompts also list existing body ids, so narrow this to the
     # objective phrase and ignore "agent_a_crate_1"-style context.
     prompt = _objective_from_user_prompt(user)
+    # Only the Load Bridge states a task version, and its solution depends on it.
+    if version := re.search(r"\(task version (\d+)\)", prompt):
+        return scripted_calls("load_bridge", int(version.group(1)))
     # Check the isometric citysim challenge (city_builder) BEFORE the generic
     # "city" keyword match below — its objective (and its bare preset id, "city
     # builder") also contains "city", so this must come first or it would

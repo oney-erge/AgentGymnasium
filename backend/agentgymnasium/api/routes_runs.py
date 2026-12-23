@@ -14,7 +14,9 @@ from agentgymnasium.core.schemas.toolcall import BuildStepRecord
 from agentgymnasium.core.schemas.trace import EpisodeTrace
 from agentgymnasium.engines.pymunk2d.builder import effective_gravity
 from agentgymnasium.services.design_trials import adjustable_beam_ids, run_saved_design_trial
+from agentgymnasium.services.evaluate import baselines
 from agentgymnasium.services.orchestrator import run_manager
+from agentgymnasium.services.preset_service import get_scenario_preset
 from agentgymnasium.services.run_service import (
     create_run_from_design,
     design_tests_for,
@@ -250,6 +252,16 @@ async def get_run_score(run_id: str) -> ScoreCard:
     if score is None:
         raise HTTPException(status_code=404, detail=f"Score not found: {run_id}")
     return score
+
+
+@router.get("/{run_id}/baselines")
+def get_run_baselines(run_id: str) -> list[dict]:
+    """What designs made without a model score on this run's challenge and world."""
+    config = get_launch_config(run_id)
+    preset = config and get_scenario_preset(config.scenario.preset, config.scenario.version)
+    if not preset or config.world.template != preset.default_world:
+        return []
+    return list(baselines(preset.id, config.scenario.version, config.world.gravity))
 
 
 @router.get("/{run_id}/snapshots", response_model=list[BuildStepRecord])

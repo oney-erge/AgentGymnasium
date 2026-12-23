@@ -68,6 +68,7 @@ From a checkout, use `uv run --extra mcp agentgymnasium mcp`.
 
 Every attempt goes through the same tool checks, physics and scoring rules as a run started in the
 app, and appears in run history with the provider `mcp`. Pass `model` to `try_design` to label it.
+Load Bridge takes a `version` number in both `get_challenge` and `try_design`; each number is a different task.
 
 ## Model connections
 
