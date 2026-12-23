@@ -484,15 +484,10 @@ def create_run_from_design(
     RUNS[run_id] = trace
     DESIGNS[run_id] = design
 
-    # Compute and store a baseline ScoreCard so every run has a fetchable
-    # score. The runner may overwrite this with a reward-specific score.
-    baseline = score_attempt(trace, design, "default")
-    SCORES[run_id] = baseline
     _evict_oldest_runs()
 
     # Persist trace + design to SQLite and trace.json to the artifact dir.
     _db_write_run(run_id, trace, design)
-    _db_write_score(run_id, baseline)
 
     run_dir = _RUNS_DIR / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -503,12 +498,18 @@ def create_run_from_design(
     # Seed the run-history row with what we know here (challenge/mode/project are
     # filled in later by the runner via record_run_meta). ``parent_run_id`` links
     # this attempt to its launch so history can collapse a launch to one row.
-    meta_fields: dict[str, object] = dict(
-        score_total=baseline.score_total,
-        success=int(baseline.success),
-        reward=baseline.reward,
-        artifact_dir=str(run_dir),
-    )
+    meta_fields: dict[str, object] = {"artifact_dir": str(run_dir)}
+    # With a launch config, the caller scores the run by its challenge's rules and calls
+    # store_score. A stand-in score here would show in history as if it were the result.
+    if launch_config is None:
+        baseline = score_attempt(trace, design, "default")
+        SCORES[run_id] = baseline
+        _db_write_score(run_id, baseline)
+        meta_fields.update(
+            score_total=baseline.score_total,
+            success=int(baseline.success),
+            reward=baseline.reward,
+        )
     if parent_run_id is not None:
         meta_fields["parent_run_id"] = parent_run_id
     _db_upsert_meta(run_id, **meta_fields)

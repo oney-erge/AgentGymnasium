@@ -14,7 +14,6 @@ from agentgymnasium.core.schemas.design import (
     JointType,
     payload_ids,
 )
-from agentgymnasium.core.schemas.tool import ToolStatus
 from agentgymnasium.core.schemas.toolcall import ToolCallRecord, ToolCallStatus
 from agentgymnasium.tools.registry import get_tool
 
@@ -566,11 +565,6 @@ def apply_tool_call(
     definition = get_tool(tool)
     if definition is None:
         return _reject("unknown tool")
-
-    # Experimental tools are not yet implemented: reject with a clear message
-    # rather than silently "succeeding" as a no-op.
-    if definition.status == ToolStatus.experimental:
-        return _reject("experimental tool — not yet implemented")
 
     validation_error = _validate_args(args, definition.input_schema)
     if validation_error is not None:

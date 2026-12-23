@@ -92,9 +92,6 @@ export function TopBar({ projectName = 'AgentGymnasium', status = 'connecting' }
         <Link to="/compare" style={{ color: 'var(--text-2)', fontSize: 12, textDecoration: 'none' }}>
           Compare
         </Link>
-        <Link to="/physical" style={{ color: 'var(--text-2)', fontSize: 12, textDecoration: 'none' }}>
-          Physical Lab
-        </Link>
         <Link to="/visuals" style={{ color: 'var(--text-2)', fontSize: 12, textDecoration: 'none' }}>
           Visuals
         </Link>

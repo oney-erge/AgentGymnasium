@@ -12,6 +12,8 @@ from agentgymnasium.agents import runner
 from agentgymnasium.agents.mock_provider import scripted_bridge_beam
 from agentgymnasium.core.schemas.design import DesignSpec
 from agentgymnasium.engines import get_engine
+from agentgymnasium.services import run_service
+from agentgymnasium.services.challenge_pack import case_config
 from agentgymnasium.services.preset_service import get_scenario_preset
 from agentgymnasium.services.scoring_service import score_attempt
 from agentgymnasium.services.workspace_config_service import default_workspace_config
@@ -133,3 +135,14 @@ def test_challenge_tools_are_not_offered():
     config, preset = _config("crawl_challenge")
     config.tools.enabled = ["create_body", "add_ball", "add_ramp", "add_motor"]
     assert runner._offered_tools(config, preset) == ["create_body", "add_motor"]
+
+
+def test_a_launched_run_has_no_score_until_its_challenge_scores_it():
+    config = case_config("bridge_builder-standard")
+    run_id = run_service.create_run_from_design(
+        run_service.hardcoded_demo_design(), config.world, 1, config
+    )
+    assert run_service.get_score(run_id) is None
+    row = next(r for r in run_service.list_runs(500) if r["run_id"] == run_id)
+    assert row["score_total"] is None and row["success"] is None
+

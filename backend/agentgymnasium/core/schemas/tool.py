@@ -22,13 +22,10 @@ class ToolStatus(StrEnum):
 
     - ``implemented``: mutates the design and takes real effect.
     - ``inspection``: read-only / informational — legitimately does not mutate.
-    - ``experimental``: not yet implemented; off by default and rejected with a
-      clear message if called, so it never silently "succeeds" as a no-op.
     """
 
     implemented = "implemented"
     inspection = "inspection"
-    experimental = "experimental"
 
 
 class ToolDefinition(BaseModel):

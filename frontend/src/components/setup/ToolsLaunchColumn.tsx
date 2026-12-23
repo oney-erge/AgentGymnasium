@@ -5,6 +5,7 @@ import type {
   LaunchConfig,
   LaunchState,
   OutputsConfig,
+  ScenarioPreset,
   ToolsConfig,
   ValidationResult,
 } from '../../api/types'
@@ -17,7 +18,7 @@ interface ToolDefinition {
   description: string
   risk: string
   enabled_by_default: boolean
-  status?: 'implemented' | 'inspection' | 'experimental'
+  status?: 'implemented' | 'inspection'
 }
 
 interface ToolCategoryResponse {
@@ -474,15 +475,25 @@ export function ToolsLaunchColumn({
 
   // ── Helpers ──
 
-  // Selectable = everything except experimental tools (which are disabled and
-  // would be rejected at the chokepoint anyway).
-  const selectableToolNames = (): string[] =>
-    toolsData?.categories.flatMap((c) =>
-      c.tools.filter((t) => t.status !== 'experimental').map((t) => t.name),
-    ) ?? []
+  // A challenge can withhold tools; the server never offers those to the agent.
+  const [withheldByPreset, setWithheldByPreset] = useState<Record<string, string[]>>({})
+  useEffect(() => {
+    api
+      .get<ScenarioPreset[]>('/presets')
+      .then((presets) =>
+        setWithheldByPreset(
+          Object.fromEntries(presets.map((p) => [p.id, p.forbidden_tools ?? []])),
+        ),
+      )
+      .catch(() => {})
+  }, [])
+  const withheld = new Set(withheldByPreset[config.scenario?.preset ?? ''] ?? [])
 
-  const totalCount = toolsData?.total ?? 0
-  const enabledCount = checkedTools.size
+  const selectableToolNames = (): string[] =>
+    toolsData?.categories.flatMap((c) => c.tools.map((t) => t.name)) ?? []
+
+  const totalCount = (toolsData?.total ?? 0) - withheld.size
+  const enabledCount = [...checkedTools].filter((name) => !withheld.has(name)).length
 
   function handleToggleTool(name: string, checked: boolean) {
     const next = new Set(checkedTools)
@@ -587,7 +598,8 @@ export function ToolsLaunchColumn({
           {toolsData ? (
             toolsData.categories.map((cat) => {
               const catOpen = !collapsedCategories.has(cat.category)
-              const catEnabled = cat.tools.filter((t) => checkedTools.has(t.name)).length
+              const offered = cat.tools.filter((t) => !withheld.has(t.name))
+              const catEnabled = offered.filter((t) => checkedTools.has(t.name)).length
               return (
                 <div key={cat.category} style={{ marginBottom: 8 }}>
                   {/* Category header */}
@@ -615,7 +627,7 @@ export function ToolsLaunchColumn({
                       }}
                     >
                       {catOpen ? '▾' : '▸'} {formatCategoryLabel(cat.category)} ({catEnabled}/
-                      {cat.total})
+                      {offered.length})
                     </span>
                   </button>
 
@@ -623,12 +635,12 @@ export function ToolsLaunchColumn({
                   {catOpen && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '4px 0 2px' }}>
                       {cat.tools.map((tool) => {
-                        const experimental = tool.status === 'experimental'
-                        const on = checkedTools.has(tool.name)
+                        const blocked = withheld.has(tool.name)
+                        const on = !blocked && checkedTools.has(tool.name)
                         const desc =
                           tool.description +
-                          (experimental
-                            ? '  (experimental — not yet implemented)'
+                          (blocked
+                            ? '  (not offered in this challenge)'
                             : tool.status === 'inspection'
                               ? '  (read-only)'
                               : '')
@@ -636,7 +648,7 @@ export function ToolsLaunchColumn({
                           <button
                             key={tool.name}
                             title={desc}
-                            disabled={experimental}
+                            disabled={blocked}
                             onClick={() => handleToggleTool(tool.name, !on)}
                             style={{
                               display: 'inline-flex',
@@ -646,14 +658,15 @@ export function ToolsLaunchColumn({
                               borderRadius: 12,
                               fontSize: 10.5,
                               fontWeight: 600,
-                              cursor: experimental ? 'not-allowed' : 'pointer',
-                              opacity: experimental ? 0.5 : 1,
+                              cursor: blocked ? 'not-allowed' : 'pointer',
+                              opacity: blocked ? 0.45 : 1,
+                              textDecoration: blocked ? 'line-through' : 'none',
                               border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`,
                               background: on ? 'var(--accent-soft)' : 'var(--surface-2)',
                               color: on ? 'var(--accent)' : 'var(--text-2)',
                             }}
                           >
-                            <span style={{ fontSize: 9 }}>{on ? '✓' : '+'}</span>
+                            <span style={{ fontSize: 9 }}>{blocked ? '×' : on ? '✓' : '+'}</span>
                             {tool.name}
                             {tool.status === 'inspection' && (
                               <span style={{ fontSize: 8, opacity: 0.7 }}>·ro</span>

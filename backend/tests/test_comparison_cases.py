@@ -100,6 +100,7 @@ def test_leaderboard_ranks_only_agent_launches_within_each_case():
     ids = []
     for case, mode in [("standard", "single"), ("strong", "single"), ("standard", "single"), ("standard", "design_test")]:
         run_id = runs.create_run_from_design(design, config.world, .2, config)
+        runs.store_score(run_id, score_attempt(runs.get_trace(run_id), design, config.scenario.reward))
         runs.record_run_meta(run_id, challenge="sorter-rank-test", mode=mode, benchmark_hash=case)
         ids.append(run_id)
     board = runs.leaderboard("sorter-rank-test", 2)

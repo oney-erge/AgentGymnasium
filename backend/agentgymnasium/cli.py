@@ -8,20 +8,32 @@ import sys
 import threading
 import time
 import urllib.request
+import webbrowser
 
 import uvicorn
 import yaml
 
+from agentgymnasium import __version__
 from agentgymnasium.core.env import env
+
+DEFAULT_PORT = 8765
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agentgymnasium")
+    parser = argparse.ArgumentParser(
+        prog="agentgymnasium",
+        description="With no command, start the app and open it in your browser.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     serve = sub.add_parser("serve", help="Start the AgentGymnasium server")
     serve.add_argument("--host", default="127.0.0.1")
-    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument(
+        "--port",
+        type=int,
+        help=f"Port to listen on (default: {DEFAULT_PORT}, or the next free one)",
+    )
     # Reload is OFF by default: the file-watcher can tear down live runs when
     # artifacts are written under runs/. Developers opt in with --reload.
     serve.add_argument("--reload", action="store_true", default=False)
@@ -131,12 +143,25 @@ def _port_busy_message(host: str, port: int) -> str:
     )
 
 
+def _choose_port(host: str, requested: int | None) -> int:
+    """The requested port, or the first free one from the default. Exit if there is none."""
+    port = requested or DEFAULT_PORT
+    if not _port_in_use(host, port):
+        return port
+    # An explicit port is an instruction, and a second copy of ourselves is a mistake: say so.
+    if requested is None and not _is_agentgymnasium(host, port):
+        for candidate in range(port + 1, port + 20):
+            if not _port_in_use(host, candidate):
+                print(f"Port {port} is taken by another program; using {candidate}.", file=sys.stderr)
+                return candidate
+    print(_port_busy_message(host, port), file=sys.stderr)
+    raise SystemExit(1)
+
+
 def _open_when_ready(url: str, health_url: str) -> None:
     """Open ``url`` only once the server answers /api/health (max ~20s)."""
 
     def _wait_and_open() -> None:
-        import webbrowser
-
         deadline = time.monotonic() + 20.0
         while time.monotonic() < deadline:
             try:
@@ -169,14 +194,17 @@ def main(argv: list[str] | None = None) -> None:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    if args.command == "serve" or args.command is None:
-        host = getattr(args, "host", "127.0.0.1")
-        port = getattr(args, "port", 8765)
-        reload = getattr(args, "reload", False)
+    if args.command is None:
+        # `uvx agentgymnasium`: start and show the app, or show the copy already running.
+        if _is_agentgymnasium("127.0.0.1", DEFAULT_PORT):
+            print(f"AgentGymnasium is already running: http://localhost:{DEFAULT_PORT}")
+            webbrowser.open(f"http://localhost:{DEFAULT_PORT}")
+            return
+        args = parser.parse_args(["serve", "--open"])
 
-        if _port_in_use(host, port):
-            print(_port_busy_message(host, port), file=sys.stderr)
-            raise SystemExit(1)
+    if args.command == "serve":
+        host, reload = args.host, args.reload
+        port = _choose_port(host, args.port)
 
         if host in ("0.0.0.0", "::", ""):
             print(
@@ -186,7 +214,7 @@ def main(argv: list[str] | None = None) -> None:
             )
         else:
             _allow_host(host)
-        if getattr(args, "open_browser", False):
+        if args.open_browser:
             shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
             probe_host = "127.0.0.1" if host in ("0.0.0.0", "") else host
             _open_when_ready(

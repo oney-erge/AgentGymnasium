@@ -25,7 +25,7 @@ def test_tool_counts():
     r = client.get("/api/tools")
     assert r.status_code == 200
     body = r.json()
-    assert body["total"] == 24
+    assert body["total"] == 19
     # enabled_total must match the actual number of tools with enabled_by_default=True
     expected_enabled = sum(
         t["enabled_by_default"]

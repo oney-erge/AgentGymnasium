@@ -304,59 +304,8 @@ _TOOLS: list[ToolDefinition] = [
         },
     ),
     # -------------------------------------------------------------------------
-    # sensors_control (all enabled by default)
+    # sensors_control
     # -------------------------------------------------------------------------
-    ToolDefinition(
-        name="add_sensor",
-        category=ToolCategory.sensors_control,
-        description="Attach a sensor to a body to measure contact, distance, or velocity.",
-        risk=RiskLevel.low,
-        enabled_by_default=False,
-        status=ToolStatus.experimental,
-        input_schema={
-            "type": "object",
-            "required": ["id", "body_id", "type"],
-            "properties": {
-                "id": {"type": "string", "description": "Unique identifier for the sensor"},
-                "body_id": {
-                    "type": "string",
-                    "description": "ID of the body to attach the sensor to",
-                },
-                "type": {
-                    "type": "string",
-                    "enum": ["contact", "distance", "velocity"],
-                    "description": "Sensor measurement type",
-                },
-            },
-        },
-    ),
-    ToolDefinition(
-        name="set_controller",
-        category=ToolCategory.sensors_control,
-        description="Assign a motion controller to a body to drive its behaviour.",
-        risk=RiskLevel.low,
-        enabled_by_default=False,
-        status=ToolStatus.experimental,
-        input_schema={
-            "type": "object",
-            "required": ["body_id", "type"],
-            "properties": {
-                "body_id": {
-                    "type": "string",
-                    "description": "ID of the body to control",
-                },
-                "type": {
-                    "type": "string",
-                    "enum": ["oscillate", "pid", "sequence"],
-                    "description": "Controller algorithm type",
-                },
-                "params": {
-                    "type": "object",
-                    "description": "Controller-specific parameters",
-                },
-            },
-        },
-    ),
     ToolDefinition(
         name="get_state",
         category=ToolCategory.sensors_control,
@@ -420,25 +369,6 @@ _TOOLS: list[ToolDefinition] = [
             "properties": {
                 "body_id": {"type": "string", "description": "ID of the target body"},
                 "density": {"type": "number", "description": "Density value (kg/m²)"},
-            },
-        },
-    ),
-    ToolDefinition(
-        name="set_collision_group",
-        category=ToolCategory.physics_materials,
-        description="Assign a body to a collision group so it ignores collisions within the group.",
-        risk=RiskLevel.low,
-        enabled_by_default=False,
-        status=ToolStatus.experimental,
-        input_schema={
-            "type": "object",
-            "required": ["body_id", "group"],
-            "properties": {
-                "body_id": {"type": "string", "description": "ID of the target body"},
-                "group": {
-                    "type": "integer",
-                    "description": "Collision group integer identifier",
-                },
             },
         },
     ),
@@ -523,39 +453,12 @@ _TOOLS: list[ToolDefinition] = [
     # evolution_utilities (mutate/save/repair/name enabled; export disabled)
     # -------------------------------------------------------------------------
     ToolDefinition(
-        name="mutate_design",
-        category=ToolCategory.evolution_utilities,
-        description="Apply a random or targeted mutation to the current design.",
-        risk=RiskLevel.low,
-        enabled_by_default=False,
-        status=ToolStatus.experimental,
-        input_schema={
-            "type": "object",
-            "properties": {
-                "strategy": {
-                    "type": "string",
-                    "enum": ["random", "structural", "controller"],
-                    "description": "Mutation strategy to apply",
-                },
-            },
-        },
-    ),
-    ToolDefinition(
         name="save_best_design",
         category=ToolCategory.evolution_utilities,
         description="Persist the highest-scoring design seen so far to storage.",
         risk=RiskLevel.low,
         enabled_by_default=True,
         status=ToolStatus.inspection,
-        input_schema={"type": "object", "properties": {}},
-    ),
-    ToolDefinition(
-        name="repair_invalid_design",
-        category=ToolCategory.evolution_utilities,
-        description="Automatically fix constraint violations in the current design.",
-        risk=RiskLevel.low,
-        enabled_by_default=False,
-        status=ToolStatus.experimental,
         input_schema={"type": "object", "properties": {}},
     ),
     ToolDefinition(

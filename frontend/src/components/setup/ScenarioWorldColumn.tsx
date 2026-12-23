@@ -517,38 +517,6 @@ export function ScenarioWorldColumn({ config, onConfigChange }: ScenarioWorldCol
             />
             <span style={{ fontSize: 11, color: 'var(--text-1)' }}>Pymunk 2D (Stable)</span>
           </label>
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              cursor: 'not-allowed',
-              opacity: 0.6,
-            }}
-          >
-            <input
-              type="radio"
-              name="physics-engine"
-              disabled
-              checked={world?.engine === 'pybullet3d'}
-              readOnly
-              style={{ cursor: 'not-allowed' }}
-            />
-            <span style={{ fontSize: 11, color: 'var(--text-2)' }}>PyBullet 3D (Beta)</span>
-            <span
-              style={{
-                fontSize: 9,
-                fontWeight: 600,
-                padding: '1px 6px',
-                borderRadius: 8,
-                background: 'color-mix(in srgb, var(--warn) 15%, transparent)',
-                border: '1px solid var(--warn)',
-                color: 'var(--warn)',
-              }}
-            >
-              Coming Soon
-            </span>
-          </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
             <input
               type="radio"
