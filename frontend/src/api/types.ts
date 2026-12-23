@@ -383,6 +383,7 @@ export interface ExperimentSpec {
   models: ModelVariant[]
   seeds: number[]
   repeats: number
+  versions?: number[]
 }
 
 export interface ExperimentCell {
@@ -391,6 +392,7 @@ export interface ExperimentCell {
   model_label: string
   seed: number
   repeat_index: number
+  version?: number
   status: ExperimentCellStatus
   launch_run_id?: string | null
   trace_run_id?: string | null

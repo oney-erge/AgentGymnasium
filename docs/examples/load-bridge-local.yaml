@@ -1,0 +1,33 @@
+# A local model on four versions of the Load Bridge, three attempts each.
+# Start any OpenAI-compatible server first. The run in docs/EXPERIMENTS.md used llama.cpp on the CPU:
+#   llama-server -m Qwen3.5-4B-Q4_K_M.gguf --alias qwen3.5-4b --port 8782 -c 16384 \
+#     -ngl 0 -t 4 --reasoning off -np 1 --jinja
+# Then: agentgymnasium sweep --matrix docs/examples/load-bridge-local.yaml
+name: load-bridge-local
+base_config:
+  project_name: Load Bridge with a local model
+  scenario:
+    preset: load_bridge # no objective here: each version brings its own text
+    reward: load_bridge
+  world:
+    template: load_ravine
+  agents:
+    mode: single
+    participants:
+      - id: builder
+        name: Builder
+        provider: mock
+        model: mock
+  tools:
+    enabled: [add_beam, inspect_score]
+  constraints:
+    max_attempts: 3
+    agent_turns_per_attempt: 1
+models:
+  - id: qwen35-4b
+    label: Qwen3.5 4B (Q4_K_M, local)
+    provider: openai_compatible
+    model: qwen3.5-4b
+    endpoint_url: http://127.0.0.1:8782/v1
+versions: [0, 1, 2, 3]
+seeds: [7]

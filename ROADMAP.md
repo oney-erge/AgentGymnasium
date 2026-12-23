@@ -6,13 +6,16 @@ teachers can use a recorded run to show what an agent did and why it failed.
 
 ## Next
 
-The older challenges are easy for a good model. For example, the beams in Bridge
-Builder never break, so a single long beam solves it. Load Bridge is the first
-one where the supports and the material have to be chosen, and where every
-version number is a new task. The next steps build on it:
+The challenges are easy for the newest models. In Bridge Builder the beams never
+break, so a single long beam solves it. In Load Bridge the supports and the
+material have to be chosen, and the newest Claude models still solved all four
+versions that they were given ([results](docs/EXPERIMENTS.md#models-on-the-load-bridge)).
+The next steps are:
 
-1. A small table of local models on Load Bridge, including the ones that failed.
-2. A bridge comparison that opens in the browser without installing anything.
+1. A harder structure, where the usual formulas are not enough. For example, a
+   truss whose members share the load, or a beam whose strength is not given and
+   has to be found by testing.
+2. More local models in the results table, including the ones that failed.
 3. Versions for the sorter and the crawler, so that they can also be tried on
    tasks nobody has tuned a design for.
 

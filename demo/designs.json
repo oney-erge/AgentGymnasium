@@ -1,0 +1,640 @@
+[
+ {
+  "version": 2,
+  "lesson": "A and B have the same spans. B lies 10 cm lower than the cliff, so the crate drops onto it and presses harder than its weight. Raised by 10 cm, the same design holds.",
+  "designs": [
+   {
+    "by": "Claude Haiku 5.5",
+    "note": "first try",
+    "held": true,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_wood_left",
+       "start": [
+        -6.0,
+        5.0
+       ],
+       "end": [
+        -3.3,
+        5.0
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_wood_mid",
+       "start": [
+        -3.3,
+        5.0
+       ],
+       "end": [
+        -0.6,
+        5.0
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col_a",
+       "start": [
+        -3.3,
+        0.0
+       ],
+       "end": [
+        -3.3,
+        5.0
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col_b",
+       "start": [
+        -0.6,
+        0.0
+       ],
+       "end": [
+        -0.6,
+        5.0
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_steel",
+       "start": [
+        -0.6,
+        5.0
+       ],
+       "end": [
+        5.0,
+        5.0
+       ],
+       "material": "steel"
+      }
+     }
+    ]
+   },
+   {
+    "by": "Claude Sonnet 5.6",
+    "note": "first try",
+    "held": false,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d1",
+       "start": [
+        -6.0,
+        4.9
+       ],
+       "end": [
+        -3.3,
+        4.9
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d2",
+       "start": [
+        -3.3,
+        4.9
+       ],
+       "end": [
+        -0.6,
+        4.9
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d3",
+       "start": [
+        -0.6,
+        4.9
+       ],
+       "end": [
+        5.0,
+        4.9
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "c1",
+       "start": [
+        -3.3,
+        0.0
+       ],
+       "end": [
+        -3.3,
+        4.8
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "c2",
+       "start": [
+        -0.6,
+        0.0
+       ],
+       "end": [
+        -0.6,
+        4.8
+       ],
+       "material": "wood"
+      }
+     }
+    ]
+   },
+   {
+    "by": "No model",
+    "note": "one long steel beam",
+    "held": false,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "beam",
+       "start": [
+        -6.0,
+        5.0
+       ],
+       "end": [
+        5.0,
+        5.0
+       ],
+       "material": "steel"
+      }
+     }
+    ]
+   },
+   {
+    "by": "Claude Sonnet 5.6",
+    "note": "second try",
+    "held": true,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d1",
+       "start": [
+        -5.8,
+        4.9
+       ],
+       "end": [
+        -3.6,
+        4.9
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d2",
+       "start": [
+        -3.6,
+        4.9
+       ],
+       "end": [
+        -0.75,
+        4.9
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d3",
+       "start": [
+        -0.6,
+        4.9
+       ],
+       "end": [
+        5.0,
+        4.9
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "c1",
+       "start": [
+        -3.6,
+        0.0
+       ],
+       "end": [
+        -3.6,
+        4.8
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "c2",
+       "start": [
+        -0.6,
+        0.0
+       ],
+       "end": [
+        -0.6,
+        4.8
+       ],
+       "material": "wood"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "version": 1,
+  "lesson": "The most expensive bridge broke. Its steel span over the river is 7 m long, and the crate bends it just past 17 kN·m. Sonnet 5.6 crosses the river with 5.5 m of steel and pays half as much.",
+  "designs": [
+   {
+    "by": "Claude Haiku 4.5",
+    "note": "first try",
+    "held": false,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck1",
+       "start": [
+        -6.0,
+        4.5
+       ],
+       "end": [
+        1.0,
+        4.5
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col1",
+       "start": [
+        1.0,
+        0.0
+       ],
+       "end": [
+        1.0,
+        4.5
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck2",
+       "start": [
+        1.0,
+        4.5
+       ],
+       "end": [
+        5.0,
+        4.5
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col2",
+       "start": [
+        5.0,
+        0.0
+       ],
+       "end": [
+        5.0,
+        4.5
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck3",
+       "start": [
+        5.0,
+        4.5
+       ],
+       "end": [
+        11.0,
+        4.5
+       ],
+       "material": "steel"
+      }
+     }
+    ]
+   },
+   {
+    "by": "Claude Sonnet 5.6",
+    "note": "first try",
+    "held": true,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d1",
+       "start": [
+        -6.0,
+        4.4
+       ],
+       "end": [
+        -0.5,
+        4.4
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d2",
+       "start": [
+        -0.5,
+        4.4
+       ],
+       "end": [
+        2.333,
+        4.4
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d3",
+       "start": [
+        2.333,
+        4.4
+       ],
+       "end": [
+        5.167,
+        4.4
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "d4",
+       "start": [
+        5.167,
+        4.4
+       ],
+       "end": [
+        8.0,
+        4.4
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "c1",
+       "start": [
+        -0.5,
+        0.0
+       ],
+       "end": [
+        -0.5,
+        4.3
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "c2",
+       "start": [
+        2.333,
+        0.0
+       ],
+       "end": [
+        2.333,
+        4.3
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "c3",
+       "start": [
+        5.167,
+        0.0
+       ],
+       "end": [
+        5.167,
+        4.3
+       ],
+       "material": "wood"
+      }
+     }
+    ]
+   },
+   {
+    "by": "Claude Haiku 5.5",
+    "note": "first try",
+    "held": true,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_river",
+       "start": [
+        -6.0,
+        4.5
+       ],
+       "end": [
+        -0.95,
+        4.5
+       ],
+       "material": "steel"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col_1",
+       "start": [
+        -0.95,
+        0.0
+       ],
+       "end": [
+        -0.95,
+        4.5
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_2",
+       "start": [
+        -0.95,
+        4.5
+       ],
+       "end": [
+        1.3,
+        4.5
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col_2",
+       "start": [
+        1.3,
+        0.0
+       ],
+       "end": [
+        1.3,
+        4.5
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_3",
+       "start": [
+        1.3,
+        4.5
+       ],
+       "end": [
+        3.55,
+        4.5
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col_3",
+       "start": [
+        3.55,
+        0.0
+       ],
+       "end": [
+        3.55,
+        4.5
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_4",
+       "start": [
+        3.55,
+        4.5
+       ],
+       "end": [
+        5.8,
+        4.5
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "col_4",
+       "start": [
+        5.8,
+        0.0
+       ],
+       "end": [
+        5.8,
+        4.5
+       ],
+       "material": "wood"
+      }
+     },
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "deck_5",
+       "start": [
+        5.8,
+        4.5
+       ],
+       "end": [
+        8.0,
+        4.5
+       ],
+       "material": "wood"
+      }
+     }
+    ]
+   },
+   {
+    "by": "No model",
+    "note": "one long steel beam",
+    "held": false,
+    "calls": [
+     {
+      "tool": "add_beam",
+      "args": {
+       "id": "beam",
+       "start": [
+        -6.0,
+        4.5
+       ],
+       "end": [
+        8.0,
+        4.5
+       ],
+       "material": "steel"
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

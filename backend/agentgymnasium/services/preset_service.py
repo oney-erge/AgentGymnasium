@@ -8,7 +8,7 @@ import yaml
 
 from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.challenge import ScenarioPreset, WorldTemplate
-from agentgymnasium.core.schemas.setup import LaunchConfig
+from agentgymnasium.core.schemas.setup import LaunchConfig, ScenarioConfig
 from agentgymnasium.services import api_keys, load_bridge
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,14 @@ def get_scenario_preset(preset_id: str, version: int = 0) -> ScenarioPreset | No
         if preset.id == preset_id:
             return preset
     return None
+
+
+def task_text(scenario: ScenarioConfig) -> str:
+    """What the agent is asked to do: the config's own text, or the challenge's when it has none."""
+    if scenario.objective:
+        return scenario.objective
+    preset = get_scenario_preset(scenario.preset, scenario.version)
+    return preset.objective if preset is not None else scenario.preset
 
 
 def load_world_templates() -> list[WorldTemplate]:

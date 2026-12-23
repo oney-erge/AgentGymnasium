@@ -12,6 +12,7 @@ from agentgymnasium.agents import runner
 from agentgymnasium.agents.mock_provider import scripted_calls
 from agentgymnasium.core.schemas.challenge import ScenarioPreset
 from agentgymnasium.core.schemas.design import DesignSpec
+from agentgymnasium.core.schemas.score import ScoreCard
 from agentgymnasium.core.schemas.setup import LaunchConfig, ScenarioConfig, WorldConfig
 from agentgymnasium.core.schemas.tool import ToolStatus
 from agentgymnasium.core.schemas.toolcall import ToolCallStatus
@@ -149,6 +150,17 @@ def _build(
     return preset, config, design, rejected
 
 
+def simulate(
+    challenge_id: str, tool_calls: list[dict], version: int = 0, gravity: float | None = None
+) -> tuple[DesignSpec, EpisodeTrace, ScoreCard]:
+    """Build, simulate and score ``tool_calls`` without saving a run."""
+    preset, config, design, _ = _build(challenge_id, tool_calls, version, gravity)
+    trace = get_engine(config.world.engine.value).simulate(
+        design, config.world, float(runner._MAX_SIM_DURATION_SECONDS)
+    )
+    return design, trace, score_attempt(trace, design, preset.reward)
+
+
 @lru_cache(maxsize=64)
 def baselines(
     challenge_id: str, version: int = 0, gravity: float | None = None
@@ -161,11 +173,7 @@ def baselines(
     designs.append(("Scripted example", scripted_calls(challenge_id, version)))
     results = []
     for label, calls in designs:
-        preset, config, design, _ = _build(challenge_id, calls, version, gravity)
-        trace = get_engine(config.world.engine.value).simulate(
-            design, config.world, float(runner._MAX_SIM_DURATION_SECONDS)
-        )
-        score = score_attempt(trace, design, preset.reward)
+        _, _, score = simulate(challenge_id, calls, version, gravity)
         results.append(
             {"name": label, "score": round(score.score_total, 1), "success": score.success}
         )

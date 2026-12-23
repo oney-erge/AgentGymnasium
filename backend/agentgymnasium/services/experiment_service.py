@@ -123,7 +123,13 @@ class ExperimentManager:
         pending.replace(path)
 
     async def create(self, spec: ExperimentSpec) -> ExperimentRecord:
-        cell_count = len(spec.models) * len(spec.seeds) * spec.repeats
+        scenario = spec.base_config.scenario
+        versions = spec.versions or [scenario.version]
+        if len(versions) > 1 and scenario.objective:
+            raise ValueError(
+                "Leave scenario.objective empty to run several versions: each one has its own text."
+            )
+        cell_count = len(spec.models) * len(versions) * len(spec.seeds) * spec.repeats
         if cell_count > _MAX_CELLS:
             raise ValueError(
                 f"Experiment has {cell_count} cells; maximum is {_MAX_CELLS}."
@@ -131,13 +137,15 @@ class ExperimentManager:
         experiment_id = uuid.uuid4().hex
         cells = [
             ExperimentCell(
-                id=f"{variant.id}:{seed}:{repeat}",
+                id=f"{variant.id}:{version}:{seed}:{repeat}",
                 model_variant_id=variant.id,
                 model_label=variant.label,
                 seed=seed,
                 repeat_index=repeat,
+                version=version,
             )
             for variant in spec.models
+            for version in versions
             for seed in spec.seeds
             for repeat in range(spec.repeats)
         ]
@@ -305,9 +313,13 @@ class ExperimentManager:
         agent.temperature = variant.temperature
         agent.provider_seed = cell.seed
         config.world.seed = cell.seed
+        config.scenario.version = cell.version
         if config.world.visual_seed is None:
             config.world.visual_seed = 0
-        config.project_name = f"{record.spec.name} · {variant.label} · seed {cell.seed}"
+        config.project_name = " · ".join([
+            record.spec.name, variant.label,
+            *([f"version {cell.version}"] if cell.version else []), f"seed {cell.seed}",
+        ])
 
         cell.status = CellStatus.running
         self._persist(record)
@@ -390,13 +402,13 @@ class ExperimentManager:
         record = self.records.get(experiment_id)
         if record is None:
             return None
-        by_model: dict[str, dict[tuple[int, int], ExperimentCell]] = {}
+        by_model: dict[str, dict[tuple[int, int, int], ExperimentCell]] = {}
         labels: dict[str, str] = {}
         for cell in record.cells:
             labels[cell.model_variant_id] = cell.model_label
             if cell.status == CellStatus.completed and cell.score is not None:
                 by_model.setdefault(cell.model_variant_id, {})[
-                    (cell.seed, cell.repeat_index)
+                    (cell.version, cell.seed, cell.repeat_index)
                 ] = cell
 
         model_ids = [variant.id for variant in record.spec.models]

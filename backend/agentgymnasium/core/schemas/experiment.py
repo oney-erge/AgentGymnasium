@@ -40,6 +40,8 @@ class ExperimentSpec(BaseModel):
     models: list[ModelVariant] = Field(min_length=1, max_length=12)
     seeds: list[int] = Field(default_factory=lambda: [0], min_length=1, max_length=25)
     repeats: int = Field(default=1, ge=1, le=10)
+    #: Task versions to run, for challenges that come in versions. Empty: the one in base_config.
+    versions: list[int] = Field(default_factory=list, max_length=25)
 
 
 class ExperimentCell(BaseModel):
@@ -48,6 +50,7 @@ class ExperimentCell(BaseModel):
     model_label: str
     seed: int
     repeat_index: int
+    version: int = 0
     status: CellStatus = CellStatus.queued
     launch_run_id: str | None = None
     trace_run_id: str | None = None

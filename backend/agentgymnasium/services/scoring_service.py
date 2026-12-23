@@ -798,10 +798,13 @@ def _load_bridge_hint(trace: EpisodeTrace, success: bool) -> str:
         return (
             f"'{first['beam_id']}' tipped at x={first['x']:g}: the crate stood past its last support."
         )
+    strongest = max(kind.strength_nm for kind in structures.BEAM_TYPES.values())
+    stronger = first["strength_nm"] < strongest
+    fix = "Shorten that span or use steel." if stronger else "Shorten that span with a column."
     return (
         f"'{first['beam_id']}' broke with the crate at x={first['x']:g}: a span of "
         f"{first['span_m']:g} m took {first['moment_nm'] / 1000:.1f} kN m and holds "
-        f"{first['strength_nm'] / 1000:g}. Shorten that span or use steel."
+        f"{first['strength_nm'] / 1000:g}. {fix}"
     )
 
 

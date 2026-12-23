@@ -41,3 +41,4 @@ htmlcov/
 .coverage
 .demo-frames/
 .test-data/
+_site/

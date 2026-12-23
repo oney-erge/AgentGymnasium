@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick the bridge that holds | AgentGymnasium</title>
+<meta name="description" content="Bridges designed by Claude and Qwen models for the same valley. Mark the ones you expect to hold, then watch the physics engine test them side by side.">
+<link rel="canonical" href="https://oneyerge.com/AgentGymnasium/">
+<meta property="og:title" content="Pick the bridge that holds">
+<meta property="og:description" content="Bridges designed by AI models, tested side by side by a physics engine.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://oneyerge.com/AgentGymnasium/">
+<meta property="og:image" content="https://oneyerge.com/AgentGymnasium/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23004488'/%3E%3Cpath d='M4 20h24M10 20v7M22 20v7' stroke='white' stroke-width='3'/%3E%3Ccircle cx='16' cy='13' r='5' fill='%23ddaa33'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <a class="brand" href="https://github.com/oney-erge/AgentGymnasium">AgentGymnasium</a>
+  <nav><a href="https://github.com/oney-erge/AgentGymnasium">GitHub</a><a href="https://oneyerge.com/">Oney Erge</a></nav>
+</header>
+<main>
+  <section class="band intro">
+    <div>
+      <h1>Pick the bridge that holds</h1>
+      <p>AI models designed these bridges for the same valley. Each one has to carry the crate to the flag at the lowest cost. Mark what you expect, then run the physics.</p>
+    </div>
+    <dl id="facts"></dl>
+  </section>
+  <section class="band" aria-label="The bridges">
+    <div id="grid"></div>
+    <div class="bar">
+      <button id="run" class="main">Run the physics</button>
+      <input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="Time in the simulation" hidden>
+      <button id="next" hidden>Next valley</button>
+      <p id="status" role="status"></p>
+    </div>
+    <p id="lesson" hidden></p>
+  </section>
+  <section class="band try">
+    <div>
+      <h2>Give your own agent the task</h2>
+      <p>AgentGymnasium offers this challenge as an MCP server. The agent reads the task, sends a design and gets back the score, the beam that broke and the load that broke it. Every task version is a different valley, so a memorized answer does not help.</p>
+    </div>
+    <div>
+      <p class="label" id="cmd-label">For Claude Code, with uv installed:</p>
+      <pre id="cmd" tabindex="0" aria-labelledby="cmd-label">claude mcp add agentgymnasium -- uvx --from "agentgymnasium[mcp] @ git+https://github.com/oney-erge/AgentGymnasium" agentgymnasium mcp</pre>
+      <button id="copy">Copy</button>
+      <a href="https://github.com/oney-erge/AgentGymnasium#readme">Other ways to run it</a>
+      <a href="https://github.com/oney-erge/AgentGymnasium/blob/main/docs/EXPERIMENTS.md#models-on-the-load-bridge">All results, with the failures</a>
+    </div>
+  </section>
+</main>
+<footer class="band">The designs are the models' own, unchanged. The motion is recorded from the engine that scores them (Pymunk, with a simply supported beam model that is checked against hand calculation). Columns do not buckle here.</footer>
+<script src="play.js"></script>
+</body>
+</html>
