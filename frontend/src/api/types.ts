@@ -81,6 +81,7 @@ export interface ProviderMeta {
   description: string
   env_api_key_available?: boolean
   env_api_key_preview?: string | null
+  env_api_key_hosts?: string[]
 }
 
 export interface ProviderStatus {

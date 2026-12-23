@@ -213,6 +213,13 @@ export function StudioScreen() {
         const idx = Number(idxStr)
         setLatestAgentId(aid)
         if (Number.isFinite(idx)) setLatestAttemptIndex(idx)
+        // Do not label the previous attempt's score as this attempt while its
+        // score is loading or if it has no saved score.
+        setLatestScoreByAgent((prev) => {
+          const next = { ...prev }
+          delete next[aid]
+          return next
+        })
         try {
           const sc = await api.get<ScoreCard>(`/runs/${traceRunId}/score`)
           if (!isStale()) setLatestScoreByAgent((prev) => ({ ...prev, [aid]: sc }))
@@ -334,6 +341,7 @@ export function StudioScreen() {
         setStatus('ready')
         setRunStatus(recoveredParent ? 'recovered' : 'finished')
         setViewMode('physics')
+        setLatestScoreByAgent({})
         void loadBuildStepsForTrace(traceId, isStale)
         void loadModelInteractionsForTrace(traceId, isStale)
         let openedScore: ScoreCard | null = null
@@ -362,14 +370,7 @@ export function StudioScreen() {
               discovered.add(aid)
               ;(byAgent[aid] ??= []).push({
                 index: idx,
-                scorecard: {
-                  score_total: a.score_total ?? 0,
-                  success: a.success ?? false,
-                  metrics: {},
-                  failure_events: [],
-                  summary: '',
-                  reward: '',
-                },
+                scorecard: a.score_total == null ? null : { score_total: a.score_total },
               })
             }
             for (const list of Object.values(byAgent)) list.sort((x, y) => x.index - y.index)
@@ -391,12 +392,16 @@ export function StudioScreen() {
             if (openedScore && openedAgent !== 'agent_a') {
               setLatestScoreByAgent({ [openedAgent]: openedScore })
             }
-            const series = byAgent[openedAgent] ?? []
+            const series = (byAgent[openedAgent] ?? []).filter(
+              (a): a is AttemptScore & { scorecard: { score_total: number } } => a.scorecard !== null,
+            )
             if (series.length > 0) {
               const best = series.reduce((b, a) =>
                 a.scorecard.score_total > b.scorecard.score_total ? a : b,
               )
               setBestAttemptIndex(best.index)
+            } else {
+              setBestAttemptIndex(null)
             }
           }
         } catch {

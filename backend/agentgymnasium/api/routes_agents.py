@@ -21,6 +21,7 @@ class ProviderMeta(BaseModel):
     description: str
     env_api_key_available: bool = False
     env_api_key_preview: str | None = None
+    env_api_key_hosts: list[str] = []
 
 
 class TestConnectionRequest(BaseModel):

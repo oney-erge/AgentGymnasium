@@ -7,7 +7,7 @@ dependencies = [
     "fastapi>=0.141.1",
     "uvicorn[standard]>=0.54.0",
     "pydantic>=2.13.5",
-    "pymunk>=7.3.0",
+    "pymunk>=7.3.0,<7.4",  # 7.4 changes the physics: the scripted crawler flies 340 m
     "httpx>=0.27",
     "python-dotenv>=1.2.3",
     "pyyaml>=6.0",
@@ -38,11 +38,14 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 pythonpath = ["backend"]
+addopts = "-n auto --maxprocesses=8"
+asyncio_default_fixture_loop_scope = "function"
 
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
     "pytest-asyncio>=0.24",
+    "pytest-xdist>=3.8",
     "ruff>=0.16.9",
     "httpx>=0.27",
     # Browser UI diagnosis: after installing, run: python -m playwright install chromium

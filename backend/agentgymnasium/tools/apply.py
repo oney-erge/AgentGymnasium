@@ -62,6 +62,29 @@ def _clamp_to_ground(position: list[float], shape: BodyShape, size: list[float])
     return position
 
 
+# A joint connects two parts where they meet. A pivot or spring between parts that start far
+# apart yanks them together on the first physics step, which launches things instead of hinging.
+_MAX_JOINT_GAP = {JointType.pivot: 1.0, JointType.spring: 2.0, JointType.slide: 2.0}
+
+
+def _world_anchor(body: BodySpec, anchor: list[float]) -> tuple[float, float]:
+    cos, sin = math.cos(body.angle), math.sin(body.angle)
+    return (
+        body.position[0] + anchor[0] * cos - anchor[1] * sin,
+        body.position[1] + anchor[0] * sin + anchor[1] * cos,
+    )
+
+
+def _editable(design: DesignSpec, body_id: str) -> BodySpec:
+    """The body to change, refusing parts the world placed (the creature's torso excepted)."""
+    body = next((b for b in design.bodies if b.id == body_id), None)
+    if body is None:
+        raise ValueError(f"body '{body_id}' not found")
+    if body.created_by == WORLD_AUTHOR and body.kind != "torso":
+        raise ValueError(f"'{body_id}' belongs to the challenge and cannot be changed")
+    return body
+
+
 class ToolCallResult(BaseModel):
     record: ToolCallRecord
     mutated: bool
@@ -261,6 +284,17 @@ def _mutate(design: DesignSpec, agent_id: str, tool: str, args: dict) -> bool:
                 "joint requires at least one movable (non-static) body; "
                 "beams and ramps are static"
             )
+        limit = _MAX_JOINT_GAP.get(JointType(args["type"]))
+        if limit is not None:
+            gap = math.dist(
+                _world_anchor(by_id[args["body_a"]], args.get("anchor_a", [0.0, 0.0])),
+                _world_anchor(by_id[args["body_b"]], args.get("anchor_b", [0.0, 0.0])),
+            )
+            if gap > limit:
+                raise ValueError(
+                    f"the two anchors are {gap:.1f} m apart; a {args['type']} joint needs them "
+                    f"within {limit:g} m, where the parts meet"
+                )
         design.joints.append(
             JointSpec(
                 id=jid,
@@ -361,6 +395,10 @@ def _mutate(design: DesignSpec, agent_id: str, tool: str, args: dict) -> bool:
         return True
 
     if tool == "add_bin":
+        if agent_id != WORLD_AUTHOR and any(
+            b.get("author") == WORLD_AUTHOR for b in design.metadata.get("bins", [])
+        ):
+            raise ValueError("this challenge already placed its bins; steer the balls into them")
         bid = args["id"]
         existing_ids = _body_ids(design)
         sub_ids = [bid, f"{bid}_floor", f"{bid}_wall_l", f"{bid}_wall_r"]
@@ -432,15 +470,13 @@ def _mutate(design: DesignSpec, agent_id: str, tool: str, args: dict) -> bool:
                 "width": width,
                 "height": height,
                 "accepts": args.get("accepts"),
+                "author": agent_id,
             }
         )
         return True
 
     if tool == "set_material":
-        bid = args["body_id"]
-        body = next((b for b in design.bodies if b.id == bid), None)
-        if body is None:
-            raise ValueError(f"body '{bid}' not found")
+        body = _editable(design, args["body_id"])
         material = args["material"]
         body.material = material
         if material in _MATERIAL_FRICTION:
@@ -448,18 +484,13 @@ def _mutate(design: DesignSpec, agent_id: str, tool: str, args: dict) -> bool:
         return True
 
     if tool == "set_friction":
-        bid = args["body_id"]
-        body = next((b for b in design.bodies if b.id == bid), None)
-        if body is None:
-            raise ValueError(f"body '{bid}' not found")
+        body = _editable(design, args["body_id"])
         body.friction = float(args["friction"])
         return True
 
     if tool == "set_density":
         bid = args["body_id"]
-        body = next((b for b in design.bodies if b.id == bid), None)
-        if body is None:
-            raise ValueError(f"body '{bid}' not found")
+        body = _editable(design, bid)
         if body.static:
             raise ValueError(f"body '{bid}' is static; density has no effect")
         density = float(args["density"])

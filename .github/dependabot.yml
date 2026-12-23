@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # A new physics release changes every recorded result; move it on purpose (pyproject.toml).
+      - dependency-name: pymunk
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       security-updates:
         applies-to: security-updates

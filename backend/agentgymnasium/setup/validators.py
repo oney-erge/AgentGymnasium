@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import httpx
 
-from agentgymnasium.agents.openai_compatible import openai_env_key
+from agentgymnasium.agents.openai_compatible import env_key_for
 from agentgymnasium.core.schemas.setup import (
     CollaborationMode,
     LaunchConfig,
@@ -11,6 +11,7 @@ from agentgymnasium.core.schemas.setup import (
     PhysicsEngine,
     ValidationResult,
 )
+from agentgymnasium.services import api_keys
 from agentgymnasium.services.preset_service import get_scenario_preset
 
 
@@ -97,6 +98,7 @@ async def validate_launch_config(config: LaunchConfig) -> ValidationResult:
                 break
         if api_key is None:
             api_key = config.llm_connection.api_key
+        api_key = api_keys.resolve(api_key)
         # Fall back to OPENAI_API_KEY from the env for hosted OpenAI participants,
         # so the user never has to paste the key into the UI or saved config.
         if api_key is None and any(
@@ -104,7 +106,7 @@ async def validate_launch_config(config: LaunchConfig) -> ValidationResult:
             and p.provider == LLMProvider.openai_compatible
             for p in participants
         ):
-            api_key = openai_env_key()
+            api_key = env_key_for(endpoint_url)
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         try:
             async with httpx.AsyncClient(timeout=3.0) as client:

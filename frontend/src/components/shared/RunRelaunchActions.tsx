@@ -51,7 +51,7 @@ function valuesFromConfig(config: LaunchConfig): RerunValues {
     seed: (agent?.provider_seed ?? config.world?.seed) == null
       ? ''
       : String(agent?.provider_seed ?? config.world.seed),
-    attempts: String(config.constraints?.max_attempts ?? 50),
+    attempts: String(config.constraints?.max_attempts ?? 8),
   }
 }
 

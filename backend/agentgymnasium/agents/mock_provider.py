@@ -85,36 +85,14 @@ _CRAWL_TOOL_CALLS = [
 
 
 _SORTER_TOOL_CALLS = [
-    {
-        "tool": "add_bin",
-        "args": {
-            "id": "red_bin",
-            "position": [-3.0, 1.8],
-            "width": 1.8,
-            "height": 4.0,
-            "accepts": "red",
-            "kind": "bin",
-            "color": "red",
-        },
-    },
-    {
-        "tool": "add_bin",
-        "args": {
-            "id": "blue_bin",
-            "position": [-1.0, 1.8],
-            "width": 1.8,
-            "height": 4.0,
-            "accepts": "blue",
-            "kind": "bin",
-            "color": "blue",
-        },
-    },
+    # The challenge places both bins and drops each ball between them, so each ball needs
+    # a ramp toward its own side (verified against the engine in test_challenge_rules.py).
     {
         "tool": "add_ramp",
         "args": {
-            "id": "red_chute",
-            "start": [-3.7, 3.2],
-            "end": [-3.0, 2.3],
+            "id": "red_ramp",
+            "start": [-1.2, 4.9],
+            "end": [-3.3, 3.8],
             "kind": "ramp",
             "color": "red",
         },
@@ -122,9 +100,9 @@ _SORTER_TOOL_CALLS = [
     {
         "tool": "add_ramp",
         "args": {
-            "id": "blue_chute",
-            "start": [-0.3, 3.2],
-            "end": [-1.0, 2.3],
+            "id": "blue_ramp",
+            "start": [-0.8, 4.9],
+            "end": [1.3, 3.8],
             "kind": "ramp",
             "color": "blue",
         },
@@ -298,16 +276,6 @@ def _calls_for_prompt(system: str, user: str) -> list[dict]:
         return _CITY_BUILDER_TOOL_CALLS
     if "city" in prompt or "plaza" in prompt or "park" in prompt:
         return _CITY_TOOL_CALLS
-    if "color routing v2" in prompt:
-        return [
-            _SORTER_TOOL_CALLS[0],
-            {"tool": "add_bin", "args": {**_SORTER_TOOL_CALLS[1]["args"], "position": [1.0, 1.0], "height": 2.0}},
-            {"tool": "add_ramp", "args": {"id": "blue_route", "start": [-1.8, 4.5],
-                                          "end": [0.5, 2.7], "width": 0.15}},
-            {"tool": "add_beam", "args": {"id": "blue_backstop", "start": [1.85, 1.0],
-                                          "end": [1.85, 6.0], "width": 0.18}},
-            {"tool": "run_simulation", "args": {}},
-        ]
     if "sorter" in prompt or "sort " in prompt or "matching bin" in prompt:
         return _SORTER_TOOL_CALLS
     if "crawl" in prompt or "creature" in prompt or "threshold" in prompt:

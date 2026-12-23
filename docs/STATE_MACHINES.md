@@ -6,5 +6,12 @@
 - If an in-process launch task is cancelled, current and late subscribers receive a terminal interruption error, not a successful `run_finished`; external provider work may still be running. An experiment observing this event marks the current cell failed, leaves later cells queued, and stops scheduling. Its normal resume path is disabled because termination of the external work is not established. These in-memory launch events are not durable across a server restart.
 - If the experiment scheduler itself is cancelled, it records the interruption even if its coroutine never started. An in-flight cell is failed with an unknown external outcome, and queued-cell recovery is disabled; without an in-flight cell, the previously supported queued-only recovery remains available. An exception during launch or observation takes the same conservative in-flight path. An accepted cancellation still cancels queued cells. This does not stop or reconcile provider work.
 - Run traces, scores, experiments, and exports have distinct persistence/availability boundaries. If a launch is no longer live and has no parent trace, Studio can open a saved attempt for read-only review without restarting work. Its live execution outcome remains unknown. Persistent parent launch status and real provider cancellation remain separate work; the experiment outcome fields do not guarantee complete artifact delivery.
+- A recovered attempt may have a trace but no saved score. Studio keeps that attempt replayable, labels its score unavailable, omits it from best-score selection, and leaves a gap in the score graph. Selecting it clears the previous attempt's metrics while the new score is unavailable; no provider work is started to fill the gap.
 
 Inspect `/api/experiments` and `/api/experiments/{id}` for outcome, coverage, and cancellation intent. `backend/tests/test_experiments.py` covers mixed outcomes and restart; use mock providers for deterministic checks. Hardware and live-provider behavior remain outside those tests.
+
+The opt-in `backend/tests/test_recovered_scores_browser.py` checks recovered score
+presentation against both frontend source and the packaged build with mocked,
+read-only API responses. Install the frontend's locked dependencies and Playwright
+Chromium first, build the frontend, set `AGENTGYMNASIUM_RECOVERY_BROWSER=1`, and
+run that test with pytest. It does not exercise a live provider or actual run store.

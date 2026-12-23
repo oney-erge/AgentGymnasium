@@ -71,7 +71,7 @@ def test_mock_challenge_prompts_route_to_distinct_visual_grammars() -> None:
 
     assert "add_beam" in bridge_tools
     assert {"add_joint", "add_motor"}.issubset(crawl_tools)
-    assert {"add_bin", "add_ramp"}.issubset(sorter_tools)
+    assert "add_ramp" in sorter_tools and "add_bin" not in sorter_tools
 
 
 def test_stale_bridge_project_name_uses_selected_preset_name() -> None:

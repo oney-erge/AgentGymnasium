@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from agentgymnasium.core.schemas.design import WORLD_AUTHOR, DesignSpec
+from agentgymnasium.core.schemas.design import WORLD_AUTHOR, DesignSpec, payload_ids
 from agentgymnasium.core.schemas.score import ScoreCard
 from agentgymnasium.core.schemas.trace import EpisodeTrace
 
@@ -45,15 +45,18 @@ def _agent_bodies(design: DesignSpec) -> list:
 def _primary_body_id(trace: EpisodeTrace, design: DesignSpec) -> str | None:
     """Pick the body whose horizontal travel we treat as "the result".
 
-    Rule: among dynamic bodies present in the trace, choose the one that
-    travelled the furthest in x (first vs last frame). Falls back to the
-    first dynamic body, then the first body present in the trace.
+    A challenge names it (``goal.subject``: the crate, the creature's torso), so that nothing
+    else an agent adds can stand in for it. Without one, the dynamic body that travelled
+    furthest in x counts, then the first body present in the trace.
     """
     if not trace.frames:
         return None
 
     first = trace.frames[0].bodies
     last = trace.frames[-1].bodies
+    subject = design.metadata.get("challenge", {}).get("subject")
+    if subject is not None:
+        return subject if subject in first and subject in last else None
     dynamic = [bid for bid in _dynamic_bodies(design) if bid in first and bid in last]
 
     if dynamic:
@@ -63,6 +66,54 @@ def _primary_body_id(trace: EpisodeTrace, design: DesignSpec) -> str | None:
     candidates = [bid for bid in first if bid in last]
     if candidates:
         return max(candidates, key=lambda bid: abs(last[bid].x - first[bid].x))
+    return None
+
+
+def _joined_to(design: DesignSpec, start: set[str]) -> set[str]:
+    """``start`` plus every body connected to it through joints."""
+    found = set(start)
+    while True:
+        more = {
+            other
+            for joint in design.joints
+            for one, other in ((joint.body_a, joint.body_b), (joint.body_b, joint.body_a))
+            if one in found and other not in found
+        }
+        if not more:
+            return found
+        found |= more
+
+
+def rule_violation(design: DesignSpec) -> str | None:
+    """Why this design does not count for its challenge (``goal.rules``), or None."""
+    challenge = design.metadata.get("challenge", {})
+    rules = challenge.get("rules", [])
+    if not rules:
+        return None
+    built = [b for b in design.bodies if b.created_by != WORLD_AUTHOR and not b.sensor]
+    moving = {b.id for b in built if not b.static}
+
+    if "no_loose_parts" in rules:
+        anchored = _joined_to(design, {b.id for b in design.bodies if b.static})
+        loose = sorted(moving - anchored)
+        if loose:
+            return f"'{loose[0]}' is loose: every moving part has to be joined to a fixed one"
+
+    if "creature_only" in rules:
+        creature = _joined_to(design, {challenge.get("subject")})
+        fixed = sorted(b.id for b in built if b.static)
+        if fixed:
+            return f"'{fixed[0]}' is a fixed part: only the creature's own movement counts"
+        if any(b.static and b.id in creature for b in design.bodies):
+            return "the creature is joined to the scenery"
+        loose = sorted(moving - creature)
+        if loose:
+            return f"'{loose[0]}' is not part of the creature"
+        if not any(
+            joint.motor_rate and joint.body_a in creature and joint.body_b in creature
+            for joint in design.joints
+        ):
+            return "the creature has no motor"
     return None
 
 
@@ -84,8 +135,11 @@ def compute_metrics(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]
     parts_used = float(len(agent_bodies))
     joints = float(len(design.joints))
 
-    bins = design.metadata.get("bins", [])
+    all_bins = design.metadata.get("bins", [])
+    # A challenge that provides bins is scored on those, and on the balls it dropped.
+    bins = [b for b in all_bins if b.get("author") == WORLD_AUTHOR] or all_bins
     challenge = design.metadata.get("challenge", {})
+    sortable = payload_ids(design) or _dynamic_bodies(design)
     metrics: dict[str, float] = {
         "parts_used": parts_used,
         "joints": joints,
@@ -99,9 +153,8 @@ def compute_metrics(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]
         "bins_count": float(len(bins)),
         "bins_in_target": 0.0,
         "bins_correct": 0.0,
-        # True count of items to sort = dynamic (non-static) bodies; bins and
-        # static support beams are static and correctly excluded.
-        "sortable_items": float(len(_dynamic_bodies(design))),
+        # Items to sort: the balls the challenge placed, else every dynamic body.
+        "sortable_items": float(len(sortable)),
         # 1.0 when at least one bin declares an accepted class (matching intended).
         "bins_matchable": 1.0 if any(b.get("accepts") for b in bins) else 0.0,
         "reached_goal": 0.0,
@@ -199,8 +252,7 @@ def compute_metrics(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]
     # --- bins: containment (bins_in_target) + correct class match (bins_correct) -
     if bins:
         colors = {b.id: b.color for b in design.bodies}
-        dynamic_ids = set(_dynamic_bodies(design)) or set(end_bodies.keys())
-        for bid in dynamic_ids:
+        for bid in set(sortable) or set(end_bodies.keys()):
             body = end_bodies.get(bid)
             if body is None:
                 continue
@@ -254,6 +306,8 @@ def compute_metrics(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]
         threshold_x = challenge.get("threshold_x")
         if isinstance(threshold_x, (int, float)):
             metrics["crossed_threshold"] = 1.0 if final_x >= threshold_x else 0.0
+            if threshold_x > start_x:
+                metrics["threshold_progress"] = _clamp01((final_x - start_x) / (threshold_x - start_x))
 
     # --- falls (count fall events, i.e. transitions below threshold) -------------
     # A world with a real ground gap (Bridge's ravine) carries kill_y — the y
@@ -405,86 +459,35 @@ def _reward_bridge_transport(m: dict[str, float]) -> tuple[float, bool, str]:
 
 
 def _reward_crawl_locomotion(m: dict[str, float]) -> tuple[float, bool, str]:
-    """Crawl: move the body forward and cross the threshold.
-
-    Pure locomotion — rewards net forward travel and crossing the line, with a
-    fall penalty. No part bonus (unlike a city), so it favours motion over bulk.
-    """
+    """Crawl: get the creature past the line. 100 is the most: going further earns nothing."""
     distance = m.get("distance_m", 0.0)
+    progress = m.get("threshold_progress", _clamp01(distance / 10.0))
     crossed = m.get("crossed_threshold", 0.0)
     falls = m.get("falls", 0.0)
-    score = distance * 12.0 + crossed * 25.0 - falls * 8.0
-    success = crossed >= 1.0
+    score = max(0.0, progress * 75.0 + crossed * 25.0 - falls * 8.0)
+    success = crossed >= 1.0 and falls == 0
     summary = (
         f"Crawled {distance:.2f}m"
-        f"{' — crossed the line' if crossed else ''}; {int(falls)} fall(s)."
+        f"{' — crossed the line' if crossed else f' ({progress:.0%} of the way)'}; {int(falls)} fall(s)."
     )
     return score, success, summary
 
 
 def _reward_sorting_accuracy(m: dict[str, float]) -> tuple[float, bool, str]:
+    """Sorter: the share of balls in a bin (in their matching bin, when bins declare one)."""
     bins_count = m.get("bins_count", 0.0)
-    bins_in_target = m.get("bins_in_target", 0.0)
-    bins_correct = m.get("bins_correct", 0.0)
-    stability = m.get("stability", 0.0)
-    # Items to sort = dynamic bodies (excludes bins AND static support structure),
-    # so adding beams no longer deflates the accuracy denominator.
-    dynamic = m.get("sortable_items", 0.0)
+    total = m.get("sortable_items", 0.0)
+    if bins_count <= 0 or total <= 0:
+        return 0.0, False, "No bins were placed." if bins_count <= 0 else "No items were available to sort."
 
-    if bins_count <= 0 or dynamic <= 0:
-        return (
-            stability * 30.0,
-            False,
-            "No bins were placed." if bins_count <= 0 else "No items were available to sort.",
-        )
-
-    # True object-class-to-bin matching when bins declare an accepted class;
-    # otherwise fall back to plain containment.
-    if m.get("bins_matchable", 0.0) > 0:
-        accuracy = bins_correct / dynamic
-        score = accuracy * 90.0 + stability * 10.0
-        success = accuracy >= 0.5
-        summary = (
-            f"Correctly sorted {int(bins_correct)}/{int(dynamic)} items into the "
-            f"matching bin ({accuracy:.0%}); {int(bins_in_target)} landed in any bin."
-        )
-    else:
-        accuracy = bins_in_target / dynamic
-        score = accuracy * 70.0 + stability * 20.0
-        success = accuracy >= 0.5
-        summary = (
-            f"{int(bins_in_target)}/{int(dynamic)} items landed in a bin "
-            f"({accuracy:.0%} containment)."
-        )
-    return score, success, summary + " Starter pass threshold: 50%."
-
-
-def _routing_metrics(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float]:
-    """Version 2 scores the original payloads at fixed destinations."""
-    targets = (("ball_red", "red", -3.0), ("ball_blue", "blue", 1.0))
-    final = trace.frames[-1].bodies if trace.frames else {}
-    contained = matched = 0
-    for body_id, color, pad_x in targets:
-        ball = final.get(body_id)
-        if ball is None:
-            continue
-        bins = [
-            b for b in design.metadata.get("bins", [])
-            if abs(ball.x - b["x"]) <= b["width"] / 2 and abs(ball.y - b["y"]) <= b["height"] / 2
-        ]
-        contained += bool(bins)
-        matched += abs(ball.x - pad_x) <= 1 and any(
-            b.get("accepts") == color and abs(b["x"] - pad_x) <= 0.5 for b in bins
-        )
-    return {"sortable_items": float(len(targets)), "bins_in_target": float(contained), "bins_correct": float(matched)}
-
-
-def _reward_color_routing(m: dict[str, float]) -> tuple[float, bool, str]:
-    matched = int(m["bins_correct"])
-    total = int(m["sortable_items"])
-    contained = int(m["bins_in_target"])
-    return (100 * matched / total, matched == total,
-            f"{matched}/{total} balls in matching bins on their pads. {contained}/{total} contained. Both matches required.")
+    matched = m.get("bins_matchable", 0.0) > 0
+    done = m.get("bins_correct" if matched else "bins_in_target", 0.0)
+    where = "their matching bin" if matched else "a bin"
+    return (
+        100.0 * done / total,
+        done >= total,
+        f"{int(done)}/{int(total)} items finished in {where}.",
+    )
 
 
 def _reward_city_score(m: dict[str, float]) -> tuple[float, bool, str]:
@@ -633,7 +636,6 @@ REWARDS: dict[str, Callable[[dict[str, float]], tuple[float, bool, str]]] = {
     "bridge_transport": _reward_bridge_transport,
     "crawl_locomotion": _reward_crawl_locomotion,
     "sorting_accuracy": _reward_sorting_accuracy,
-    "color_routing_v2": _reward_color_routing,
     "city_score": _reward_city_score,
     "city_planning": _reward_city_planning,
     "boomtown": _reward_boomtown,
@@ -706,9 +708,6 @@ def _bridge_evidence(trace: EpisodeTrace, design: DesignSpec) -> dict[str, float
 
 def _improvement_hint(metrics: dict[str, float], reward: str = "", success: bool = False) -> str:
     """Short, deterministic "why it failed / how to improve" derived from metrics."""
-    if reward == "color_routing_v2":
-        return ("Both balls reached their matching pads." if success else
-                "Check bin labels and centers, then guide the blue ball from its drop point to the blue pad.")
     if reward == "sorting_accuracy":
         total = int(metrics.get("sortable_items", 0))
         key = "bins_correct" if metrics.get("bins_matchable") else "bins_in_target"
@@ -719,7 +718,7 @@ def _improvement_hint(metrics: dict[str, float], reward: str = "", success: bool
             return "Every item ended in the expected bin. Retest the same design under a different condition."
         if not metrics.get("bins_count"):
             return "Place bins for the item classes, then guide each item into its bin."
-        return "Inspect the items outside their intended bins and adjust the chute or bin placement."
+        return "Follow the ball that missed in the replay and move or tilt the ramp under it."
     if reward == "bridge_transport":
         if success:
             return "Retest the same deck under a different condition to see whether the crossing holds."
@@ -798,8 +797,6 @@ def score_attempt(
         else compute_metrics(trace, design)
     )
 
-    if reward_name == "color_routing_v2":
-        metrics.update(_routing_metrics(trace, design))
     if reward_name == 'bridge_transport':
         metrics.update(_bridge_evidence(trace, design))
     reward_fn = REWARDS[reward_name]
@@ -811,6 +808,14 @@ def score_attempt(
     if metrics.get("parts_used", 0.0) == 0:
         failure_events.append({"type": "empty_design"})
 
+    hint = _improvement_hint(metrics, reward_name, success)
+    violation = rule_violation(design)
+    if violation:
+        score_total, success = 0.0, False
+        summary = f"Not counted: {violation}."
+        hint = f"Change the design so that it follows the challenge: {violation}."
+        failure_events.append({"type": "rule_violation", "detail": violation})
+
     return ScoreCard(
         score_total=score_total,
         success=success,
@@ -818,5 +823,5 @@ def score_attempt(
         failure_events=failure_events,
         summary=summary,
         reward=reward_name,
-        improvement_hint=_improvement_hint(metrics, reward_name, success),
+        improvement_hint=hint,
     )

@@ -3,11 +3,11 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-import pathlib
 import time
 import uuid
 
 from agentgymnasium.agents import get_provider
+from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.embodiment import (
     ActionKind,
     EmbodimentAction,
@@ -18,7 +18,7 @@ from agentgymnasium.core.schemas.model import ModelInteraction, ModelRequest
 from agentgymnasium.embodiments.safety import SafetySupervisor, UnknownAction
 from agentgymnasium.services.embodiment_service import embodiment_manager
 
-_EPISODE_DIR = pathlib.Path("runs") / "embodiment-episodes"
+_EPISODE_DIR = data_dir() / "embodiment-episodes"
 _SYSTEM = "You control an embodied rover through high-level Embodiment control tools."
 _TOOLS = [
     {

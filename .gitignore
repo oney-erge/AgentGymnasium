@@ -40,3 +40,4 @@ visual-artifacts*/
 htmlcov/
 .coverage
 .demo-frames/
+.test-data/

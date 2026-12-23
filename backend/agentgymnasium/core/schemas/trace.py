@@ -109,6 +109,8 @@ class EpisodeTrace(BaseModel):
     run_id: str
     attempt_id: str = "attempt_001"
     engine: str = "pymunk2d"
+    # Version of the physics library that produced this trace (results differ between releases).
+    engine_version: str = ""
     camera: str = "side"  # "side" (Pymunk2D, x-right/y-up) | "iso" (citysim, x/z ground plane)
     terrain: str = "grassland"  # drives the renderer's ground/background palette
     visual_style: str = "realistic"

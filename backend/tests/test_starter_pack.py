@@ -7,7 +7,7 @@ from agentgymnasium.tools.registry import get_tool
 
 def test_cases_resolve_fixed_gravity_and_do_not_allow_gravity_tool():
     pack = list_cases()
-    assert len(pack["cases"]) == 7
+    assert len(pack["cases"]) == 6
     for case in pack["cases"]:
         config = case_config(case["id"])
         assert config is not None
