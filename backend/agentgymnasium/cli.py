@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import importlib.util
 import json
 import os
 import pathlib
@@ -44,6 +45,8 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Open the app in your browser once the server is ready",
     )
+
+    sub.add_parser("mcp", help="Serve the challenges to an agent over MCP (stdio)")
 
     run = sub.add_parser("run", help="Run one LaunchConfig headlessly")
     run.add_argument("--config", required=True, help="LaunchConfig JSON or YAML path")
@@ -221,6 +224,15 @@ def main(argv: list[str] | None = None) -> None:
                 f"http://{shown}:{port}", f"http://{probe_host}:{port}/api/health"
             )
         uvicorn.run("agentgymnasium.app:app", host=host, port=port, reload=reload)
+    elif args.command == "mcp":
+        if importlib.util.find_spec("mcp") is None:
+            print(
+                'MCP support is an extra. Install it with "agentgymnasium[mcp]".', file=sys.stderr
+            )
+            raise SystemExit(1)
+        from agentgymnasium.mcp_server import run as serve_mcp
+
+        serve_mcp()
     elif args.command == "run":
         try:
             result = asyncio.run(_headless_run(args.config, args.seed))

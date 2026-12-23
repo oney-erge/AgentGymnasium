@@ -86,7 +86,11 @@ _TOOLS: list[ToolDefinition] = [
     ToolDefinition(
         name="add_joint",
         category=ToolCategory.building,
-        description="Connect two bodies with a joint of the specified type.",
+        description=(
+            "Connect two bodies with a joint of the specified type. The anchors must be where "
+            "the parts meet: within 1 m for a pivot, 2 m for a spring or slide. Objects "
+            "already in the world can be joined by their id."
+        ),
         risk=RiskLevel.low,
         enabled_by_default=True,
         input_schema={
@@ -159,7 +163,10 @@ _TOOLS: list[ToolDefinition] = [
     ToolDefinition(
         name="add_beam",
         category=ToolCategory.building,
-        description="Add a structural beam between two points in the world.",
+        description=(
+            "Add a fixed beam between two points. It is part of the scenery: it never moves "
+            "or breaks, so it needs no joints or supports."
+        ),
         risk=RiskLevel.low,
         enabled_by_default=True,
         input_schema={
@@ -193,7 +200,7 @@ _TOOLS: list[ToolDefinition] = [
     ToolDefinition(
         name="add_ramp",
         category=ToolCategory.building,
-        description="Place an inclined ramp surface between two points.",
+        description="Place a fixed, inclined surface between two points. It never moves or breaks.",
         risk=RiskLevel.low,
         enabled_by_default=True,
         input_schema={

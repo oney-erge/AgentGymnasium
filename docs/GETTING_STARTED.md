@@ -38,6 +38,37 @@ cd frontend && npm install && npm run build
 commands.
 
 
+## Let your own agent solve the challenges (MCP)
+
+`agentgymnasium mcp` serves the challenges over the Model Context Protocol, so Claude Code, Codex or
+any other MCP client can attempt them with its own model. With
+[uv](https://docs.astral.sh/uv/getting-started/installation/) installed, this adds it to Claude Code:
+
+```bash
+claude mcp add agentgymnasium -- uvx --from "agentgymnasium[mcp] @ git+https://github.com/oney-erge/AgentGymnasium" agentgymnasium mcp
+```
+
+For clients configured with JSON:
+
+```json
+{"mcpServers": {"agentgymnasium": {"command": "uvx", "args": [
+  "--from", "agentgymnasium[mcp] @ git+https://github.com/oney-erge/AgentGymnasium",
+  "agentgymnasium", "mcp"
+]}}}
+```
+
+From a checkout, use `uv run --extra mcp agentgymnasium mcp`.
+
+| Tool | What it does |
+|---|---|
+| `list_challenges` | The challenges and what each asks for |
+| `get_challenge` | The starting world, how it is scored, and the building tools with their argument schemas |
+| `try_design` | Builds the design from a fresh world, simulates it and returns the score, rejected calls and where things ended up |
+| `save_replay` | Writes an animated replay of a run to a standalone HTML file |
+
+Every attempt goes through the same tool checks, physics and scoring rules as a run started in the
+app, and appears in run history with the provider `mcp`. Pass `model` to `try_design` to label it.
+
 ## Model connections
 
 - **LLM providers.** `mock` (offline, deterministic), `localdeploy`, and any
@@ -86,8 +117,9 @@ OPENAI_API_KEY=sk-...
 ```
 
 The backend loads that file automatically. The Setup screen shows a masked
-preview such as `sk-********1234`, uses the env key when the API-key field is
-blank, and does not save the real key into `runs/workspace_config.json`.
+preview such as `sk-********1234` and uses the env key when the API-key field is
+blank and the endpoint is OpenAI's (or `OPENAI_BASE_URL`). A key typed into the
+app is held in the server's memory only.
 
 
 ## Development

@@ -631,6 +631,35 @@ def _reward_default(m: dict[str, float]) -> tuple[float, bool, str]:
     return score, success, summary
 
 
+# How each reward counts, for an agent that has to work toward it. Keep in step with the
+# functions above; ``default`` is only used for runs that have no challenge.
+REWARD_RULES = {
+    "bridge_transport": (
+        "Up to 50 for the crate's progress to the flag, 30 for reaching it and up to 10 for "
+        "keeping it level; minus 10 for a fall and 2 per built part over 12. "
+        "Success: it arrives without falling."
+    ),
+    "crawl_locomotion": (
+        "Up to 75 for progress to the line and 25 for crossing it, minus 8 per fall. "
+        "Success: the creature crosses without falling."
+    ),
+    "sorting_accuracy": (
+        "100 times the share of balls that end in their matching bin. Success: all of them."
+    ),
+    "distance_plus_stability": (
+        "10 per metre travelled and up to 20 for stability, minus 5 per fall. "
+        "Success: 3 m with no fall."
+    ),
+    "city_score": (
+        "Points for parts, spread, spacing, stability, roads, parks, trees and varied heights, "
+        "minus overlap. Success: 6 buildings, a road, a park, 2 trees, all 1 m apart."
+    ),
+    "city_planning": (
+        "2 per resident, up to 40 for buildings connected to roads and 5 per green space "
+        "(6 at most), minus 8 per overlap. Success: 20 residents, 60% connected, 4 zoned buildings."
+    ),
+}
+
 REWARDS: dict[str, Callable[[dict[str, float]], tuple[float, bool, str]]] = {
     "distance_plus_stability": _reward_distance_plus_stability,
     "bridge_transport": _reward_bridge_transport,
