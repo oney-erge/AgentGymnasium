@@ -70,6 +70,31 @@ Every attempt goes through the same tool checks, physics and scoring rules as a 
 app, and appears in run history with the provider `mcp`. Pass `model` to `try_design` to label it.
 Load Bridge takes a `version` number in both `get_challenge` and `try_design`; each number is a different task.
 
+## Run the challenges in Inspect
+
+[Inspect](https://inspect.aisi.org.uk) is an evaluation framework with its own model connections, logs
+and statistics. AgentGymnasium registers one task with it, `agentgymnasium/challenge`:
+
+```bash
+uvx --from inspect-ai --with openai \
+  --with "agentgymnasium[inspect] @ git+https://github.com/oney-erge/AgentGymnasium" \
+  inspect eval agentgymnasium/challenge --model ollama/qwen3.5:9b -T versions=0,1,2,3
+```
+
+Replace the model with any that Inspect supports. Some of them need their own package in place of
+`openai`, and Inspect names it when it is missing.
+
+| Option | Meaning |
+|---|---|
+| `-T name=sorter` | Another challenge; the default is `load_bridge` |
+| `-T versions=0,1,2,3` | Task versions of `load_bridge`, one sample each |
+| `-T attempts=3` | Designs the model may try per sample |
+| `--epochs 5` | Repeats of every sample |
+
+It reports the mean score of the `best` design and of the `first` one, and the share of samples that
+were `solved`. The designs also appear in the app's run history with the provider `inspect`, so they can
+be replayed.
+
 ## Model connections
 
 - **LLM providers.** `mock` (offline, deterministic), `localdeploy`, and any

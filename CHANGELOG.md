@@ -19,6 +19,8 @@ rules.
   default port is taken by another program, the next free one is used.
 - An MCP server (`agentgymnasium mcp`), so that Claude Code, Codex or another
   agent can attempt the challenges with its own model.
+- A task for [Inspect](https://inspect.aisi.org.uk), `agentgymnasium/challenge`, for
+  any model that Inspect can reach.
 - Challenge rules: the scored object is named, moving parts have to be joined to
   something fixed, and the crawler has to be driven by motors.
 - A release workflow that builds, checks and publishes a tagged version.

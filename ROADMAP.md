@@ -21,8 +21,7 @@ The next steps are:
 
 ## Later
 
-- OpenEnv and Inspect adapters, so that the challenges can run inside existing
-  evaluation tools.
+- An OpenEnv environment, so that the challenges can also be used for training.
 - A release on PyPI, so that `uvx agentgymnasium` starts the app.
 - Feedback from people outside the project, by watching three to five of them
   install it and run a comparison.
