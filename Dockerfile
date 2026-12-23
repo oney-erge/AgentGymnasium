@@ -10,7 +10,7 @@ FROM ghcr.io/astral-sh/uv:0.12.5@sha256:e85be844203885286c60ffad8a858d48afb6c5a5
 FROM python:3.12-slim-bookworm@sha256:0f5b26b9518d002b6173fd61daad821fa340635ebfec5bba471013f9ca114579 AS builder
 COPY --from=uv /uv /uvx /bin/
 WORKDIR /app
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY backend/ ./backend/
 COPY --from=frontend /build/backend/agentgymnasium/static ./backend/agentgymnasium/static
 RUN uv sync --frozen --no-dev --no-editable
