@@ -196,6 +196,11 @@ _CITY_BUILDER_TOOL_CALLS = [
         "color": "#f59e0b",
     }},
     {"tool": "create_body", "args": {
+        "id": "house3", "shape": "box", "kind": "house",
+        "position": [-5.0, 1.5], "z": -5.0, "width": 2.0, "height": 3.0, "static": True,
+        "color": "#eab308",
+    }},
+    {"tool": "create_body", "args": {
         "id": "apartment1", "shape": "box", "kind": "apartment",
         "position": [-8.0, 3.0], "z": -5.0, "width": 3.0, "height": 6.0, "static": True,
         "color": "#c084fc",
@@ -212,7 +217,7 @@ _CITY_BUILDER_TOOL_CALLS = [
     }},
     {"tool": "create_body", "args": {
         "id": "factory1", "shape": "box", "kind": "factory",
-        "position": [8.0, 2.5], "z": -6.0, "width": 3.5, "height": 5.0, "static": True,
+        "position": [8.0, 2.5], "z": -4.0, "width": 3.5, "height": 5.0, "static": True,
         "color": "#78716c",
     }},
     {"tool": "create_body", "args": {

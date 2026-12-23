@@ -43,6 +43,10 @@ rules.
   crawl and sorter challenges.
 - A newer pymunk (7.4) changed the physics. The version is now pinned and recorded
   with every run.
+- Crossing streets were refused in the city challenges, and the scripted City
+  Builder example did not reach its own goal.
+- Some hints did not fit the result, e.g. a finished small city was told to add
+  propulsion.
 - An experiment file without an objective gave the agent the challenge's id instead
   of its text.
 - Run history could show a placeholder score for a moment, e.g. 247 for an 80.

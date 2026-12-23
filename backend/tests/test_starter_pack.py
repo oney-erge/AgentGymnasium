@@ -1,7 +1,11 @@
+import pytest
+
+from agentgymnasium.agents.mock_provider import scripted_calls
 from agentgymnasium.agents.runner import _benchmark_hash, _shared_provider_seed
 from agentgymnasium.core.schemas.setup import AgentConfig
+from agentgymnasium.services import evaluate
 from agentgymnasium.services.challenge_pack import case_config, list_cases
-from agentgymnasium.services.preset_service import get_scenario_preset
+from agentgymnasium.services.preset_service import get_scenario_preset, load_scenario_presets
 from agentgymnasium.tools.registry import get_tool
 
 
@@ -46,3 +50,10 @@ def test_cooperative_history_seed_requires_matching_participant_seeds():
     second.provider_seed = None
     assert _shared_provider_seed([first, second], 2) is None
     assert _shared_provider_seed([first, second], 7) == 7
+
+
+@pytest.mark.parametrize("preset", [p.id for p in load_scenario_presets()])
+def test_every_scripted_example_solves_its_challenge(preset):
+    result = evaluate.evaluate(preset, scripted_calls(preset), provider="test")
+    assert result["rejected_calls"] == []
+    assert result["success"], result["summary"]

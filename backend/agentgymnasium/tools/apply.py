@@ -134,6 +134,8 @@ def _strict_spawn_collision(new_body: BodySpec, existing: list[BodySpec]) -> str
         # while the physics engine remains authoritative for terrain contact.
         if body.sensor or body.created_by in (None, WORLD_AUTHOR):
             continue
+        if new_body.kind == body.kind == "road":  # streets cross
+            continue
         same_xy = (
             len(new_body.position) >= 2
             and len(body.position) >= 2
