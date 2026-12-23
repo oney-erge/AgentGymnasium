@@ -8,6 +8,7 @@ import pathlib
 import time
 import uuid
 
+import pymunk
 import yaml
 from pydantic import BaseModel, Field
 
@@ -17,6 +18,7 @@ from agentgymnasium.agents.prompts import (
     build_system_prompt,
     build_user_prompt,
 )
+from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.challenge import ScenarioPreset
 from agentgymnasium.core.schemas.design import (
     PAYLOAD_KINDS,
@@ -28,6 +30,7 @@ from agentgymnasium.core.schemas.design import (
 from agentgymnasium.core.schemas.model import ModelInteraction, ModelRequest
 from agentgymnasium.core.schemas.score import ScoreCard
 from agentgymnasium.core.schemas.setup import (
+    MAX_SIM_SECONDS,
     AgentConfig,
     CollisionSafety,
     LaunchConfig,
@@ -49,7 +52,7 @@ from agentgymnasium.services.scoring_service import score_attempt
 from agentgymnasium.tools.apply import apply_tool_call, material_units
 from agentgymnasium.tools.registry import get_tool
 
-_RUNS_DIR = pathlib.Path("runs")
+_RUNS_DIR = data_dir()
 # "Agentarium Run" is the project's former default name. Saved configs may still carry it,
 # so it stays recognised as a stale default and is replaced by the challenge name.
 _DEFAULT_PROJECT_NAMES = {"", "AgentGymnasium Run", "Agentarium Run", "Bridge Builder Lab"}
@@ -68,6 +71,12 @@ def _project_name(config: LaunchConfig, preset: ScenarioPreset | None = None) ->
     if preset is not None and config.project_name in _DEFAULT_PROJECT_NAMES:
         return preset.name
     return config.project_name or (preset.name if preset is not None else "AgentGymnasium Run")
+
+
+def _offered_tools(config: LaunchConfig, preset: ScenarioPreset | None) -> list[str]:
+    """The enabled tools, minus the ones this challenge never offers."""
+    forbidden = set(preset.forbidden_tools) if preset is not None else set()
+    return [name for name in config.tools.enabled if name not in forbidden]
 
 
 def _inject_challenge_goal(config: LaunchConfig, design: DesignSpec) -> None:
@@ -137,9 +146,11 @@ def _seed_scaffold(design: DesignSpec, preset: ScenarioPreset | None) -> None:
     and reference, and guarantees at least one dynamic body so something always
     simulates. A malformed scaffold entry is skipped rather than failing the run.
     """
-    if preset is None or not preset.scaffold:
+    if preset is None:
         return
     _seed_bodies(design, preset.scaffold, force_static=False)
+    for args in preset.bins:
+        apply_tool_call(design, WORLD_AUTHOR, "add_bin", args, ["add_bin"])
 
 
 def _ground_sentence(design: DesignSpec, half_x: int) -> str:
@@ -235,7 +246,7 @@ def _world_context(config: LaunchConfig, preset: ScenarioPreset | None, design: 
 # Ceiling on simulated time per attempt. The user's
 # ``simulation_duration_seconds`` is honored up to this cap; the engine also caps
 # total steps, so longer designs can settle while runs stay bounded.
-_MAX_SIM_DURATION_SECONDS = 60
+_MAX_SIM_DURATION_SECONDS = MAX_SIM_SECONDS
 
 
 def _simulate_design(
@@ -434,6 +445,8 @@ def _benchmark_hash(
             else None
         ),
         "tools": _provider_tools(enabled_defs),
+        # The same design can move differently under another physics release.
+        "engine_version": pymunk.version,
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(encoded).hexdigest()[:16]
@@ -795,14 +808,13 @@ async def run_agent_attempt(
     if provider is None:
         raise ValueError(f"unknown provider: {agent.provider.value}")
 
-    enabled_names = config.tools.enabled
-    enabled_defs = [d for n in enabled_names if (d := get_tool(n)) is not None]
-
     objective = config.scenario.objective or config.scenario.preset
 
     # Build the starting world first so the prompt can describe it and the agent
     # has a concrete, non-empty design to extend.
     preset = get_scenario_preset(config.scenario.preset)
+    enabled_names = _offered_tools(config, preset)
+    enabled_defs = [d for n in enabled_names if (d := get_tool(n)) is not None]
     display_name = _project_name(config, preset)
     design = DesignSpec(name=display_name)
     _seed_world(design, config)
@@ -1068,12 +1080,11 @@ async def run_cooperative_attempt(
 
     attempt_id = f"attempt_{uuid.uuid4().hex[:8]}"
 
-    enabled_names = config.tools.enabled
-    enabled_defs = [d for n in enabled_names if (d := get_tool(n)) is not None]
-
     objective = config.scenario.objective or config.scenario.preset
 
     preset = get_scenario_preset(config.scenario.preset)
+    enabled_names = _offered_tools(config, preset)
+    enabled_defs = [d for n in enabled_names if (d := get_tool(n)) is not None]
     display_name = _project_name(config, preset)
     design = DesignSpec(name=display_name)
     _seed_world(design, config)

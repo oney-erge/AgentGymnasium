@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import time
+from urllib.parse import urlsplit
 
 import httpx
 from dotenv import load_dotenv
@@ -17,6 +18,7 @@ from agentgymnasium.agents.base import (
 from agentgymnasium.agents.parsing import parse_tool_calls
 from agentgymnasium.core.env import env
 from agentgymnasium.core.schemas.model import ModelRequest, ModelResult, TokenUsage
+from agentgymnasium.services import api_keys
 
 # Connection probes are health checks — keep them short. Generation calls can take
 # much longer and are configurable via env so real/local deployments can tune them.
@@ -139,6 +141,23 @@ def openai_env_key() -> str | None:
     return key or None
 
 
+def env_key_hosts() -> set[str]:
+    """Hosts the environment's OpenAI key may be sent to."""
+    custom = urlsplit(os.environ.get("OPENAI_BASE_URL", "")).hostname
+    return {"api.openai.com", custom} - {None}
+
+
+def env_key_for(endpoint: str | None) -> str | None:
+    """The environment's OpenAI key, only for OpenAI itself (or ``OPENAI_BASE_URL``).
+
+    Sending it to any other OpenAI-compatible server would hand that server the key.
+    """
+    key = openai_env_key()
+    if not key or not endpoint:
+        return None
+    return key if urlsplit(endpoint).hostname in env_key_hosts() else None
+
+
 def _classify_status(status: int) -> tuple[str, bool]:
     """Map an HTTP status to (error_kind, is_retryable)."""
     if status in (401, 403):
@@ -165,16 +184,15 @@ class OpenAICompatibleProvider(AgentProvider):
     def _resolve_endpoint(self, endpoint_url: str | None) -> str | None:
         return endpoint_url or self.default_endpoint
 
-    def _resolve_api_key(self, api_key: str | None) -> str | None:
+    def _resolve_api_key(self, api_key: str | None, endpoint: str | None) -> str | None:
         """Fall back to OPENAI_API_KEY from the env for the hosted OpenAI provider.
 
         Only the generic ``openai_compatible`` provider reads the env key;
         LocalDeploy (a subclass) needs no key and must not pick it up.
         """
-        if api_key:
-            return api_key
-        if self.name == "openai_compatible":
-            return openai_env_key()
+        api_key = api_keys.resolve(api_key)
+        if not api_key and self.name == "openai_compatible":
+            return env_key_for(endpoint)
         return api_key
 
     async def test_connection(
@@ -183,7 +201,7 @@ class OpenAICompatibleProvider(AgentProvider):
         endpoint = self._resolve_endpoint(endpoint_url)
         if not endpoint:
             return ProviderStatus(online=False, detail="No endpoint_url provided")
-        api_key = self._resolve_api_key(api_key)
+        api_key = self._resolve_api_key(api_key, endpoint)
         try:
             async with self._client(_PROBE_TIMEOUT) as client:
                 response = await client.get(
@@ -223,6 +241,7 @@ class OpenAICompatibleProvider(AgentProvider):
         endpoint = self._resolve_endpoint(endpoint_url)
         if not endpoint:
             return StructuredOutputResult(ok=False, detail="No endpoint_url provided")
+        api_key = self._resolve_api_key(api_key, endpoint)
 
         payload = {
             "model": model,
@@ -391,7 +410,7 @@ class OpenAICompatibleProvider(AgentProvider):
         endpoint = self._resolve_endpoint(endpoint_url)
         if not endpoint:
             raise LLMError("config", "No endpoint_url provided")
-        api_key = self._resolve_api_key(api_key)
+        api_key = self._resolve_api_key(api_key, endpoint)
         url = f"{endpoint.rstrip('/')}/chat/completions"
 
         timeout = _gen_timeout()

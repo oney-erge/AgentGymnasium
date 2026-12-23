@@ -1,6 +1,6 @@
 import pathlib
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,6 +15,7 @@ from agentgymnasium.api.routes_runs import router as runs_router
 from agentgymnasium.api.routes_setup import router as setup_router
 from agentgymnasium.api.routes_tools import router as tools_router
 from agentgymnasium.api.routes_ws import router as ws_router
+from agentgymnasium.api.security import LocalOnly
 
 app = FastAPI(title="AgentGymnasium", version=__version__)
 
@@ -38,6 +39,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Added last, so it runs first.
+app.add_middleware(LocalOnly)
 
 
 @app.get("/api/health")
@@ -62,6 +65,9 @@ if _static.is_dir():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def spa_fallback(full_path: str) -> FileResponse:
+        # A mistyped API call must fail, not receive the web page with a 200.
+        if full_path == "api" or full_path.startswith(("api/", "ws/")):
+            raise HTTPException(status_code=404, detail="Not Found")
         if full_path:
             candidate = (_static / full_path).resolve()
             # Guard against path traversal: candidate must live under static/.

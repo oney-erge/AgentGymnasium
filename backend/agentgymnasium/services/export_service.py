@@ -19,11 +19,12 @@ from io import BytesIO
 
 import yaml
 
+from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.design import DesignSpec
 from agentgymnasium.core.schemas.score import ScoreCard
 from agentgymnasium.services.run_service import get_design, get_score, get_trace
 
-_RUNS_DIR = pathlib.Path("runs")
+_RUNS_DIR = data_dir()
 
 
 def export_design(run_id: str, fmt: str = "yaml") -> str | None:

@@ -4,6 +4,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
+# What one run actually gets, whatever it asks for.
+MAX_ATTEMPTS = 8
+MAX_SIM_SECONDS = 60
 
 class CollaborationMode(StrEnum):
     single = "single"
@@ -107,7 +110,7 @@ class AgentConfig(BaseModel):
     api_key: str | None = None
     temperature: float = 0.7
     provider_seed: int | None = None  # Overrides the legacy world seed for this provider.
-    max_attempts: int = 50
+    max_attempts: int = MAX_ATTEMPTS
     context_window: str = "8k"
     memory_mode: MemoryMode = MemoryMode.none
     mutation_strategy: MutationStrategy = MutationStrategy.balanced
@@ -156,8 +159,8 @@ class ConstraintsConfig(BaseModel):
     max_joints: int = 120
     max_motors: int = 40
     energy_budget: int = 1200
-    max_attempts: int = 50
-    simulation_duration_seconds: int = 180
+    max_attempts: int = MAX_ATTEMPTS
+    simulation_duration_seconds: int = MAX_SIM_SECONDS
     # Model↔environment turns inside one attempt. Mock demos deliberately use
     # one turn; real providers can observe a simulation and revise.
     agent_turns_per_attempt: int = 3

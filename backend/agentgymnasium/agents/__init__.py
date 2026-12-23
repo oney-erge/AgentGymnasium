@@ -10,6 +10,7 @@ from agentgymnasium.agents.manual_provider import ManualProvider
 from agentgymnasium.agents.mock_provider import MockProvider
 from agentgymnasium.agents.openai_compatible import (
     OpenAICompatibleProvider,
+    env_key_hosts,
     mask_secret,
     openai_env_key,
 )
@@ -71,6 +72,7 @@ def list_providers() -> list[dict]:
         if item["id"] == "openai_compatible":
             item["env_api_key_available"] = env_key is not None
             item["env_api_key_preview"] = mask_secret(env_key)
+            item["env_api_key_hosts"] = sorted(env_key_hosts())
         else:
             item["env_api_key_available"] = False
             item["env_api_key_preview"] = None

@@ -1,5 +1,4 @@
 import asyncio
-import pathlib
 
 from agentgymnasium.agents.base import AgentProvider, ProviderStatus, StructuredOutputResult
 from agentgymnasium.agents.runner import AttemptResult, _seed_world, run_single_attempt
@@ -205,13 +204,14 @@ def test_crawl_with_real_physics_crosses_threshold():
     assert trace.frames[-1].bodies["torso"].y > -5.0  # not the old runaway-fall failure mode
 
 
-def test_sorter_mock_places_matching_bins_and_ramps():
+def test_sorter_world_places_the_bins_and_the_mock_adds_ramps():
     result = asyncio.run(run_single_attempt(_sorter_config()))
     bins = result.design.metadata.get("bins", [])
     accepts = {b.get("accepts") for b in bins}
     body_kinds = {b.kind for b in result.design.bodies if b.created_by == "a"}
     assert accepts == {"red", "blue"}
-    assert {"bin", "ramp"} <= body_kinds
+    assert {b.get("author") for b in bins} == {"world"}
+    assert body_kinds == {"ramp"}
     assert all(call.status.value == "success" for call in result.tool_calls)
 
 
@@ -247,7 +247,9 @@ def test_attempt_result_carries_per_step_design_snapshots():
     assert len(result.snapshots[0]["world_static"]) < len(last_snapshot["world_static"])
 
     assert result.trace_run_id is not None
-    path = pathlib.Path("runs") / result.trace_run_id / "build_snapshots.json"
+    import agentgymnasium.agents.runner as runner_module
+
+    path = runner_module._RUNS_DIR / result.trace_run_id / "build_snapshots.json"
     assert path.exists()
 
 
@@ -420,7 +422,7 @@ def test_challenge_kinds_do_not_leak_across_scenarios():
 
     assert bridge_kinds == {"beam"}
     assert crawl_kinds == {"leg"}
-    assert sorter_kinds == {"bin", "ramp"}
+    assert sorter_kinds == {"ramp"}
     assert city_kinds == {"road", "park", "house", "tower", "shop", "tree"}
 
     # No overlap at all between any two scenarios' kind sets.

@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import json
+import os
 import pathlib
 import socket
 import sys
@@ -10,6 +11,8 @@ import urllib.request
 
 import uvicorn
 import yaml
+
+from agentgymnasium.core.env import env
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -156,6 +159,12 @@ def _open_when_ready(url: str, health_url: str) -> None:
     threading.Thread(target=_wait_and_open, daemon=True).start()
 
 
+def _allow_host(host: str) -> None:
+    """Answer requests addressed to the host the user asked us to listen on."""
+    current = env("ALLOWED_HOSTS")
+    os.environ["AGENTGYMNASIUM_ALLOWED_HOSTS"] = f"{current},{host}" if current else host
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -169,6 +178,14 @@ def main(argv: list[str] | None = None) -> None:
             print(_port_busy_message(host, port), file=sys.stderr)
             raise SystemExit(1)
 
+        if host in ("0.0.0.0", "::", ""):
+            print(
+                "Listening on every interface. Only requests addressed to localhost are answered; "
+                "name other hosts in AGENTGYMNASIUM_ALLOWED_HOSTS.",
+                file=sys.stderr,
+            )
+        else:
+            _allow_host(host)
         if getattr(args, "open_browser", False):
             shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
             probe_host = "127.0.0.1" if host in ("0.0.0.0", "") else host

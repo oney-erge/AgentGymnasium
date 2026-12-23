@@ -6,8 +6,10 @@ import re
 
 import yaml
 
+from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.challenge import ScenarioPreset, WorldTemplate
 from agentgymnasium.core.schemas.setup import LaunchConfig
+from agentgymnasium.services import api_keys
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +18,7 @@ _CHALLENGES_DIR = _PACKAGE_ROOT / "challenges"
 _WORLD_TEMPLATES_DIR = _PACKAGE_ROOT / "worlds" / "templates"
 
 # Saved custom presets live under the run-artifacts directory, relative to cwd.
-_SAVED_PRESETS_DIR = pathlib.Path("runs") / "presets"
+_SAVED_PRESETS_DIR = data_dir() / "presets"
 
 
 def _load_yaml(path: pathlib.Path) -> dict:
@@ -93,7 +95,8 @@ def save_preset(name: str, config: LaunchConfig) -> str:
         raise ValueError("invalid preset name")
     _SAVED_PRESETS_DIR.mkdir(parents=True, exist_ok=True)
     path = _SAVED_PRESETS_DIR / f"{safe}.json"
-    path.write_text(config.model_dump_json(indent=2), encoding="utf-8")
+    # Presets are files people copy around, so they never carry a key.
+    path.write_text(api_keys.strip(config).model_dump_json(indent=2), encoding="utf-8")
     return str(path)
 
 

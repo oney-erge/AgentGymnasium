@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pymunk
+
 from agentgymnasium.core.schemas.design import BodyShape, DesignSpec
 from agentgymnasium.core.schemas.setup import WorldConfig
 from agentgymnasium.core.schemas.trace import (
@@ -52,6 +54,7 @@ class Pymunk2DEngine(EngineAdapter):
         trace = EpisodeTrace(
             run_id="",  # filled in by caller / run service
             engine=self.name,
+            engine_version=pymunk.version,
             terrain=getattr(world.terrain, "value", str(world.terrain)),
             visual_style=getattr(world.visual_style, "value", str(world.visual_style)),
             visual_seed=world.resolved_visual_seed or 0,

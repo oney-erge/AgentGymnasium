@@ -38,6 +38,11 @@ class ScenarioPreset(BaseModel):
     # mapping. This gives every challenge a concrete, non-empty world the agent
     # can reason about and reference, and guarantees something to simulate.
     scaffold: list[dict] = []
+    # Bins the world provides (``add_bin`` arguments). Only these count, and an agent cannot add more.
+    bins: list[dict] = []
+    # Tools this challenge never offers, whatever the launch config enables, because using them
+    # would replace the thing being tested (a ball to push a creature, a motor to fling the crate).
+    forbidden_tools: list[str] = []
     # Alternate scoring goals for this same challenge/world (see RewardOption).
     # Empty for every challenge with only one reward.
     reward_options: list[RewardOption] = []

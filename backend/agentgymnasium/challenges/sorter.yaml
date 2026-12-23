@@ -4,46 +4,39 @@ tagline: Sort objects into correct bins.
 tags:
   - Logic
   - Organization
-objective: Sort balls into the matching bins.
+objective: >-
+  Get each ball into its matching bin. The bins are already placed (red at
+  x=-4, blue at x=2) and neither ball drops into one on its own, so build a
+  ramp that steers each ball to its side. Both balls have to arrive.
 reward: sorting_accuracy
 default_world: sorting_table
 required_tools:
-  - create_body
   - add_ramp
-  - add_bin
   - run_simulation
 recommended_tools:
-  - add_ball
   - set_material
-# Starting world: two colored balls dropping in, plus the matching empty bins are
-# left for the agent to place (add_bin with accepts=red/blue). The balls are
-# dynamic, so the world simulates immediately and the agent can aim ramps/bins.
+  - inspect_score
+forbidden_tools:
+  - add_bin
+  - set_gravity
+goal:
+  rules: [no_loose_parts]
+# The challenge places both bins on the table and drops one ball toward neither.
+bins:
+  - {id: red_bin, position: [-4.0, 2.2], width: 1.8, height: 2.0, accepts: red, color: red}
+  - {id: blue_bin, position: [2.0, 2.2], width: 1.8, height: 2.0, accepts: blue, color: blue}
 scaffold:
-  - id: red_target_pad
-    shape: box
-    kind: target_pad
-    position: [-3.0, 0.15]
-    size: [2.0, 0.3]
-    static: true
-    color: "red"
-  - id: blue_target_pad
-    shape: box
-    kind: target_pad
-    position: [1.0, 0.15]
-    size: [2.0, 0.3]
-    static: true
-    color: "blue"
   - id: ball_red
     shape: circle
     kind: ball
-    position: [-3.0, 5.0]
+    position: [-1.8, 6.0]
     size: [0.5]
     mass: 1.0
     color: "red"
   - id: ball_blue
     shape: circle
     kind: ball
-    position: [-1.0, 6.0]
+    position: [-0.2, 7.0]
     size: [0.5]
     mass: 1.0
     color: "blue"

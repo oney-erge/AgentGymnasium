@@ -3,7 +3,8 @@ import type { AgentInfo } from './AgentStatusPanel'
 
 export interface AttemptScore {
   index: number
-  scorecard: ScoreCard
+  // Historical attempts can have a trace without a saved score.
+  scorecard: Pick<ScoreCard, 'score_total'> | null
 }
 
 const AGENT_COLORS = ['var(--agent-a)', 'var(--agent-b)']
@@ -25,8 +26,8 @@ function taskMetrics(card: ScoreCard): [string, string][] {
     ['Falls', count(m.falls)],
     ['Built parts', count(m.parts_used)],
   ]
-  if (card.reward === 'sorting_accuracy' || card.reward === 'color_routing_v2') return [
-    [card.reward === 'color_routing_v2' ? 'Matched on pad' : m.bins_matchable ? 'Correctly sorted' : 'Contained', `${count(card.reward === 'color_routing_v2' || m.bins_matchable ? m.bins_correct : m.bins_in_target)} / ${count(m.sortable_items)}`],
+  if (card.reward === 'sorting_accuracy') return [
+    [m.bins_matchable ? 'Correctly sorted' : 'Contained', `${count(m.bins_matchable ? m.bins_correct : m.bins_in_target)} / ${count(m.sortable_items)}`],
     ['In any bin', count(m.bins_in_target)],
     ['Built parts', count(m.parts_used)],
   ]
@@ -106,7 +107,10 @@ function Sparkline({
   }
 
   // Shared scale across all agents so lines are comparable.
-  const allScores = series.flatMap((s) => s.attempts.map((a) => a.scorecard.score_total))
+  const allScores = series.flatMap((s) => s.attempts.flatMap((a) => a.scorecard ? [a.scorecard.score_total] : []))
+  if (allScores.length === 0) {
+    return <span style={{ fontSize: 11, color: 'var(--text-2)' }}>Scores unavailable</span>
+  }
   const max = Math.max(...allScores, 1)
   const min = Math.min(...allScores, 0)
   const range = max - min || 1
@@ -117,8 +121,9 @@ function Sparkline({
     const n = attempts.length
     return attempts.map((a, i) => {
       const x = n > 1 ? (i / (n - 1)) * w : w / 2
+      if (!a.scorecard) return null
       const y = h - ((a.scorecard.score_total - min) / range) * h
-      return { x, y, index: a.index, score: a.scorecard.score_total }
+      return { x, y, index: a.index }
     })
   }
 
@@ -129,16 +134,16 @@ function Sparkline({
           const pts = plot(s.attempts)
           return (
             <g key={s.agent.id}>
-              <polyline
-                points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
-                fill="none"
-                stroke={s.color}
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-              {pts.map((p, i) => (
-                <circle key={i} cx={p.x} cy={p.y} r={2} fill={s.color} />
-              ))}
+              {pts.map((point, i) => {
+                const previous = pts[i - 1]
+                return point && previous ? (
+                  <line key={`line-${i}`} x1={previous.x} y1={previous.y} x2={point.x} y2={point.y}
+                    stroke={s.color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                ) : null
+              })}
+              {pts.map((point, i) => point ? (
+                <circle key={`point-${i}`} cx={point.x} cy={point.y} r={2} fill={s.color} />
+              ) : null)}
             </g>
           )
         })}
@@ -153,7 +158,7 @@ function Sparkline({
         ) : (
           series[0].attempts.map((a) => (
             <span key={a.index} style={{ marginRight: 8 }}>
-              #{a.index + 1}:{a.scorecard.score_total.toFixed(1)}
+              #{a.index + 1}:{a.scorecard ? a.scorecard.score_total.toFixed(1) : 'unavailable'}
             </span>
           ))
         )}

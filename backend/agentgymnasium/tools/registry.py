@@ -141,9 +141,16 @@ _TOOLS: list[ToolDefinition] = [
             "properties": {
                 "id": {"type": "string", "description": "Unique identifier for the motor"},
                 "joint_id": {"type": "string", "description": "ID of the joint to motorise"},
-                "rate": {"type": "number", "description": "Rotation rate in radians per second"},
+                "rate": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20,
+                    "description": "Rotation rate in radians per second",
+                },
                 "max_force": {
                     "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000,
                     "description": "Maximum force the motor can exert",
                 },
             },

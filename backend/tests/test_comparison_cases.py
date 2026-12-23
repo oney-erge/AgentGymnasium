@@ -40,31 +40,15 @@ def test_bridge_has_three_outcomes_and_late_marker(deck, outcome):
         assert trial["trace"].frames[-1].t == 60
 
 
-@pytest.mark.parametrize(("case", "design_type", "matches", "passed"), [
-    ("sorter-standard", "single", 1, True),
-    ("sorter-standard", "untyped", 0, True),
-    ("sorter-color-v2", "empty", 0, False),
-    ("sorter-color-v2", "single", 1, False),
-    ("sorter-color-v2", "untyped", 0, False),
-    ("sorter-color-v2", "bins", 1, False),
-    ("sorter-color-v2", "routed", 2, True),
-])
-def test_sorter_case_controls(case, design_type, matches, passed):
-    config, design = seeded(case)
-    calls = _calls_for_prompt("", config.scenario.objective)
-    counts = {"empty": 0, "single": 1, "bins": 2, "untyped": 2, "routed": len(calls)-1}
-    for call in calls[:counts[design_type]]:
-        args = dict(call["args"])
-        if design_type == "untyped":
-            args.pop("accepts")
-        assert not apply_tool_call(design, "fixture", call["tool"], args, [call["tool"]]).record.error
+@pytest.mark.parametrize(("ramps", "matches", "passed"), [(0, 0, False), (1, 1, False), (2, 2, True)])
+def test_sorter_case_controls(ramps, matches, passed):
+    config, design = seeded("sorter-standard")
+    for call in _calls_for_prompt("", config.scenario.objective)[:ramps]:
+        assert not apply_tool_call(design, "fixture", call["tool"], call["args"], [call["tool"]]).record.error
     trace = Pymunk2DEngine().simulate(design, config.world, 60)
     card = score_attempt(trace, design, config.scenario.reward)
     assert card.success is passed and card.metrics["bins_correct"] == matches
-    if design_type == "untyped":
-        assert "expected bin" not in card.improvement_hint
-    if case == "sorter-standard":
-        assert "50%" in card.summary
+    assert card.score_total == 50 * matches
 
 
 def test_override_retest_runs_effective_condition_and_preserves_history():
@@ -103,7 +87,7 @@ async def test_emergency_stop_can_finish_while_retest_is_pending(monkeypatch):
     config, design = seeded("bridge_builder-standard")
     source = runs.create_run_from_design(design, config.world, 60, config)
     await manager.arm("mock-rover")
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture") as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
         retest = asyncio.create_task(client.post(f"/api/runs/{source}/test-design", json={}))
         await asyncio.sleep(0)
         stopped = await client.post("/api/embodiments/mock-rover/emergency-stop")

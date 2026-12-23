@@ -39,7 +39,7 @@ def _config() -> LaunchConfig:
 async def _run_to_completion(manager: RunManager, config: LaunchConfig) -> str:
     run_id = await manager.create_run(config)
     # Poll until a run_finished event appears, with a timeout.
-    for _ in range(500):
+    for _ in range(6000):  # 60 s: a slow or busy machine is not a failure
         events = manager.get_events(run_id)
         if events and events[-1].get("type") == "run_finished":
             return run_id

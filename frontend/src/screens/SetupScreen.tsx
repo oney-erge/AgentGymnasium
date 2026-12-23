@@ -31,7 +31,7 @@ const DEFAULT_CONFIG: Partial<LaunchConfig> = {
         model: 'qwen3_8b_ollama',
         endpoint_url: 'http://127.0.0.1:8000/v1',
         temperature: 0.2,
-        max_attempts: 50,
+        max_attempts: 8,
         context_window: '8k',
         memory_mode: 'none',
         mutation_strategy: 'balanced',
@@ -44,8 +44,8 @@ const DEFAULT_CONFIG: Partial<LaunchConfig> = {
     max_parts: 300,
     max_joints: 120,
     energy_budget: 1200,
-    max_attempts: 50,
-    simulation_duration_seconds: 180,
+    max_attempts: 8,
+    simulation_duration_seconds: 60,
     agent_turns_per_attempt: 3,
     material_budget: 2000,
     collision_safety: 'strict',
@@ -345,7 +345,9 @@ export function SetupScreen() {
   }
 
   function handleExportConfig() {
-    const blob = new Blob([JSON.stringify(config, null, 2)], {
+    // A file gets copied around, so it carries no key.
+    const withoutKeys = (name: string, value: unknown) => (name === 'api_key' ? null : value)
+    const blob = new Blob([JSON.stringify(config, withoutKeys, 2)], {
       type: 'application/json',
     })
     const url = URL.createObjectURL(blob)

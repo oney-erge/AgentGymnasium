@@ -241,7 +241,7 @@ def test_add_bin_builds_open_container_not_a_solid_box():
     # between them for something to fall through.
     assert wall_l.position[0] + wall_l.size[0] < wall_r.position[0] - wall_r.size[0]
     assert design.metadata["bins"] == [
-        {"id": "b1", "x": 0.0, "y": 2.0, "width": 2.0, "height": 4.0, "accepts": "red"}
+        {"id": "b1", "x": 0.0, "y": 2.0, "width": 2.0, "height": 4.0, "accepts": "red", "author": "a"}
     ]
 
 

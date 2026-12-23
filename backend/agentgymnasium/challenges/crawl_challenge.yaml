@@ -3,7 +3,10 @@ name: Crawl Challenge
 tagline: Navigate tight spaces to reach goal.
 tags:
   - Mobility
-objective: Build a creature that crawls to the goal.
+objective: >-
+  Build a creature from the torso that crawls past x=6: join legs to it where
+  they meet and drive the joints with motors. Only the creature's own movement
+  counts, so there are no ramps, beams, balls or loose parts.
 reward: crawl_locomotion
 default_world: hill_path
 required_tools:
@@ -15,8 +18,16 @@ recommended_tools:
   - set_friction
   - set_density
   - inspect_score
+forbidden_tools:
+  - add_ball
+  - add_beam
+  - add_bin
+  - add_ramp
+  - set_gravity
 goal:
   threshold_x: 6.0
+  subject: torso
+  rules: [creature_only]
 # Starting world: a body "seed" the agent should turn into a crawling creature
 # (add joints + motors), plus a goal marker at the threshold line. The seed body
 # is dynamic, so the world simulates immediately.

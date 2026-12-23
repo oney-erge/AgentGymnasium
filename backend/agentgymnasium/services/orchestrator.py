@@ -12,6 +12,7 @@ from agentgymnasium.agents.runner import (
 )
 from agentgymnasium.core.schemas.design import WORLD_AUTHOR, DesignSpec
 from agentgymnasium.core.schemas.setup import (
+    MAX_ATTEMPTS,
     AgentConfig,
     CollaborationMode,
     LaunchConfig,
@@ -26,7 +27,7 @@ STREAM_DELAY = 0.02
 # Ceiling on attempts per run. The user's ``constraints.max_attempts`` is honored
 # up to this ceiling (effective = min(requested, ceiling)), so designs can iterate
 # toward a richer result while a runaway request stays bounded.
-MAX_ATTEMPTS_CAP = 8
+MAX_ATTEMPTS_CAP = MAX_ATTEMPTS
 
 # Competitive: per-participant ceiling (runs are sequential — agent A fully, then
 # agent B — so total work scales with participants).

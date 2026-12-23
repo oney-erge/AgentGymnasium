@@ -17,23 +17,26 @@ emergency stop. Physical Lab control actions require a per-session control token
 - **Model prompts.** Each agent turn sends the challenge, tool results, and design state to the
   model endpoint you configure: LocalDeploy or another local server stays on your machine, an
   OpenAI-compatible cloud endpoint does not. The default `mock` agent sends nothing.
-- **API keys.** A key typed into the Setup screen is saved in plain text in
-  `runs/workspace_config.json` and is included in the Setup API response and in **Export JSON**.
-  `runs/` is ignored by Git, but an exported configuration is an ordinary file you can share by
-  accident. Prefer the "OpenAI-Compatible (env key)" provider with the key in an environment
-  variable, and check any exported JSON before you share it. Run configurations stored with each
-  run do not include the key.
+- **API keys.** A key typed into the app is held in the server's memory and nowhere else. It is not
+  written to `workspace_config.json`, presets, run records or **Export JSON**, and the API returns
+  only a `saved:` reference to it. Restarting the server forgets it; set `OPENAI_API_KEY` (or add it
+  to `.env`) to keep it. That environment key is sent only to `api.openai.com` or to the host in
+  `OPENAI_BASE_URL`, never to another OpenAI-compatible server.
+- **Other websites.** The server answers only requests addressed to `localhost`, `127.0.0.1`, `::1`
+  or the `--host` you pass, and refuses changes sent from another site's page. To reach it by another
+  name, list it in `AGENTGYMNASIUM_ALLOWED_HOSTS` (comma separated; `*` turns the check off).
 - **Run history.** Attempts, traces, scorecards, and model interactions (prompts, latency, token
   counts) are stored under `runs/` (a local SQLite database and artifacts). Delete the folder to
-  remove them.
+  remove them. Versions before this one wrote typed keys into `runs/workspace_config.json` and
+  presets; the app rewrites that file without the key the next time it loads, but check old
+  presets and exports yourself.
 
 ## Known limits
 
 | Limit | Why it matters |
 |---|---|
-| No authentication on the API | Anyone who can reach the port can read configurations (including a saved key), start runs, and read history. |
+| No authentication on the API | Any program or person that can reach the port can start runs, use a key held in memory, and read history. |
 | Plain HTTP | Nothing on the connection is protected if it crosses a network. |
-| Plain-text key storage | See above; there is no secret store. |
 | Agent-chosen designs | Agents act only through validated tools inside the simulation, but their output is model-generated and should not be passed to other systems unreviewed. |
 
 ## Reporting a vulnerability

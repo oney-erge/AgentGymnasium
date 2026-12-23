@@ -396,8 +396,8 @@ const DEFAULT_CONSTRAINTS: Required<ConstraintsConfig> = {
   max_joints: 120,
   max_motors: 20,
   energy_budget: 1200,
-  max_attempts: 50,
-  simulation_duration_seconds: 180,
+  max_attempts: 8,
+  simulation_duration_seconds: 60,
   agent_turns_per_attempt: 3,
   material_budget: 2000,
   collision_safety: 'strict',
@@ -729,7 +729,7 @@ export function ToolsLaunchColumn({
             label="Max Attempts"
             value={constraints.max_attempts}
             min={1}
-            max={200}
+            max={8}
             step={1}
             onChange={(v) => handleConstraintChange({ max_attempts: v })}
           />
@@ -737,7 +737,7 @@ export function ToolsLaunchColumn({
             label="Simulation (s)"
             value={constraints.simulation_duration_seconds}
             min={10}
-            max={600}
+            max={60}
             step={10}
             onChange={(v) => handleConstraintChange({ simulation_duration_seconds: v })}
           />

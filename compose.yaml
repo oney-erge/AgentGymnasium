@@ -10,6 +10,7 @@ services:
       - agentgymnasium-runs:/app/runs
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AGENTGYMNASIUM_ALLOWED_HOSTS: ${AGENTGYMNASIUM_ALLOWED_HOSTS:-}
       AGENTGYMNASIUM_LLM_BASE_URL: ${AGENTGYMNASIUM_LLM_BASE_URL:-${AGENTARIUM_LLM_BASE_URL:-}}
     extra_hosts:
       - "host.docker.internal:host-gateway"

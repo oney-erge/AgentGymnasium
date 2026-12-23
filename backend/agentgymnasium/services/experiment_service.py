@@ -7,6 +7,7 @@ import statistics
 import time
 import uuid
 
+from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.experiment import (
     CellStatus,
     ExperimentAggregate,
@@ -20,7 +21,7 @@ from agentgymnasium.core.schemas.experiment import (
 from agentgymnasium.services.orchestrator import RunManager, run_manager
 from agentgymnasium.services.run_service import get_model_interactions, get_score
 
-_EXPERIMENTS_DIR = pathlib.Path("runs") / "experiments"
+_EXPERIMENTS_DIR = data_dir() / "experiments"
 _MAX_CELLS = 120
 _RESTARTED_IN_FLIGHT = "Interrupted in flight; this cell was not retried."
 

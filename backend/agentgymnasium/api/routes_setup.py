@@ -49,8 +49,8 @@ async def get_workspace_config() -> WorkspaceConfigResponse:
 async def save_workspace_config(
     request: SaveWorkspaceConfigRequest,
 ) -> WorkspaceConfigResponse:
-    status = workspace_config_service.save_workspace_config(request.config)
-    return _workspace_response(request.config, status)
+    config, status = workspace_config_service.save_workspace_config(request.config)
+    return _workspace_response(config, status)
 
 
 @router.get("/workspace-config/status", response_model=WorkspaceConfigStatus)

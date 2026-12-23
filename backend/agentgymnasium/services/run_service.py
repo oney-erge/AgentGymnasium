@@ -7,6 +7,7 @@ import sqlite3
 import threading
 import uuid
 
+from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.design import BodyShape as _BodyShape
 from agentgymnasium.core.schemas.design import (
     BodySpec,
@@ -42,7 +43,7 @@ DESIGNS: dict[str, DesignSpec] = {}
 _MAX_RETAINED_RUNS = 200
 
 # Run artifacts directory (gitignored), relative to cwd.
-_RUNS_DIR = pathlib.Path("runs")
+_RUNS_DIR = data_dir()
 
 # SQLite persistence — survives server restarts.
 # A database created under the project's former name (agentarium.db) keeps being used until the

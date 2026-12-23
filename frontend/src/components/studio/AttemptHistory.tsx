@@ -43,8 +43,9 @@ export function AttemptHistory({
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {attempts.map((a, i) => {
-            const prev = i > 0 ? attempts[i - 1].scorecard.score_total : null
-            const delta = prev == null ? null : a.scorecard.score_total - prev
+            const score = a.scorecard?.score_total
+            const prev = i > 0 ? attempts[i - 1].scorecard?.score_total : null
+            const delta = prev == null || score == null ? null : score - prev
             const best = bestAttemptIndex != null && a.index === bestAttemptIndex
             const traceRunId = traceByIndex[a.index]
             const clickable = !!traceRunId
@@ -72,7 +73,7 @@ export function AttemptHistory({
               >
                 <span style={{ width: 14, color: 'var(--warn)' }}>{best ? '★' : ''}</span>
                 <span style={{ color: 'var(--text-2)' }}>#{a.index + 1}</span>
-                <span style={{ fontWeight: 600 }}>{a.scorecard.score_total.toFixed(1)}</span>
+                <span style={{ fontWeight: 600 }}>{score == null ? 'Score unavailable' : score.toFixed(1)}</span>
                 {delta != null && (
                   <span
                     style={{

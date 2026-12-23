@@ -11,7 +11,8 @@ objective: >-
   crate falls straight through and the attempt fails. Build a bridge across
   the gap (add_beam + add_joint) so the crate is carried to the goal platform
   on the right cliff at x=8. Do NOT build on top of or beside the crate's
-  start — leave its slope clear.
+  start — leave its slope clear. Anything that moves has to be joined to
+  something fixed, and there are no motors.
 reward: bridge_transport
 default_world: island_cliff_small
 required_tools:
@@ -23,8 +24,13 @@ recommended_tools:
   - add_ramp
   - set_material
   - inspect_score
+forbidden_tools:
+  - add_motor
+  - set_gravity
 goal:
   goal_x: 8.0
+  subject: crate
+  rules: [no_loose_parts]
 # Starting world: a round crate at the top of the left slope (the island_cliff
 # world provides the slope, pillar, and lower goal cliff) and a goal marker on the
 # right cliff. The crate rolls down the slope on its own; the agent must bridge

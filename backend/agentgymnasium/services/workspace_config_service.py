@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import pathlib
 
+from agentgymnasium.core.paths import data_dir
 from agentgymnasium.core.schemas.setup import (
+    MAX_ATTEMPTS,
+    MAX_SIM_SECONDS,
     AgentConfig,
     AgentsConfig,
     ConstraintsConfig,
@@ -12,9 +15,10 @@ from agentgymnasium.core.schemas.setup import (
     ToolsConfig,
     WorldConfig,
 )
+from agentgymnasium.services import api_keys
 from agentgymnasium.tools.registry import get_all_tools
 
-_WORKSPACE_CONFIG_PATH = pathlib.Path("runs") / "workspace_config.json"
+_WORKSPACE_CONFIG_PATH = data_dir() / "workspace_config.json"
 
 
 def default_workspace_config() -> LaunchConfig:
@@ -49,8 +53,6 @@ def default_workspace_config() -> LaunchConfig:
             max_parts=300,
             max_joints=120,
             energy_budget=1200,
-            max_attempts=50,
-            simulation_duration_seconds=180,
             material_budget=2000,
         ),
     )
@@ -70,21 +72,28 @@ def workspace_config_status() -> dict:
     }
 
 
-def save_workspace_config(config: LaunchConfig) -> dict:
+def save_workspace_config(config: LaunchConfig) -> tuple[LaunchConfig, dict]:
+    """Write the config without any key; return it as the browser may see it."""
+    safe = api_keys.keep(config)
     path = workspace_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f"{path.suffix}.tmp")
-    tmp.write_text(config.model_dump_json(indent=2), encoding="utf-8")
+    tmp.write_text(safe.model_dump_json(indent=2), encoding="utf-8")
     tmp.replace(path)
-    return workspace_config_status()
+    return safe, workspace_config_status()
 
 
 def load_workspace_config() -> tuple[LaunchConfig, dict]:
     path = workspace_config_path()
     if not path.is_file():
-        config = default_workspace_config()
-        status = save_workspace_config(config)
-        return config, status
+        return save_workspace_config(default_workspace_config())
 
     config = LaunchConfig.model_validate_json(path.read_text(encoding="utf-8"))
-    return config, workspace_config_status()
+    safe = api_keys.keep(config)
+    limits = safe.constraints
+    limits.max_attempts = min(limits.max_attempts, MAX_ATTEMPTS)
+    limits.simulation_duration_seconds = min(limits.simulation_duration_seconds, MAX_SIM_SECONDS)
+    # Rewrite a file that holds a key, or limits no run gets (older version, or hand edited).
+    if safe != config:
+        return save_workspace_config(safe)
+    return safe, workspace_config_status()

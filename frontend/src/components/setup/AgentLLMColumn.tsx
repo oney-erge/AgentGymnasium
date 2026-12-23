@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { api } from '../../api/client'
 import type {
   AgentConfig,
@@ -25,6 +25,47 @@ const OPENAI_ENDPOINT = 'https://api.openai.com/v1'
 const GENERIC_ENDPOINT = 'http://localhost:1234/v1'
 const LOCALDEPLOY_REPO = 'https://github.com/oney-erge/LocalDeploy'
 
+function hostOf(url: string | null | undefined): string {
+  try {
+    return new URL(url ?? '').hostname
+  } catch {
+    return ''
+  }
+}
+
+/** Commits on blur or Enter, so autosave never sees half a key. A saved key is never shown. */
+function ApiKeyInput({
+  value,
+  onCommit,
+  placeholder,
+  style,
+}: {
+  value: string | null | undefined
+  onCommit: (value: string | null) => void
+  placeholder: string
+  style: CSSProperties
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const saved = value?.startsWith('saved:') ?? false
+  return (
+    <input
+      type="password"
+      autoComplete="off"
+      value={draft ?? (saved ? '' : (value ?? ''))}
+      placeholder={saved ? 'Saved until the server stops' : placeholder}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null) onCommit(draft || null)
+        setDraft(null)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+      }}
+      style={style}
+    />
+  )
+}
+
 function endpointForProvider(provider: LLMProvider): string {
   if (provider === 'localdeploy') return LOCALDEPLOY_ENDPOINT
   if (provider === 'openai_compatible') return OPENAI_ENDPOINT
@@ -46,7 +87,7 @@ function makeAgent(index: number): AgentConfig {
     endpoint_url: endpointForProvider(provider),
     api_key: null,
     temperature: 0.2,
-    max_attempts: 50,
+    max_attempts: 8,
     context_window: '8k',
     memory_mode: 'episodic',
     mutation_strategy: 'balanced',
@@ -202,8 +243,11 @@ function AgentCard({
   const meta = providers.find((p) => p.id === provider)
   const usesModel = provider !== 'mock' && provider !== 'manual'
   const requiresKey = meta?.requires_api_key ?? false
+  // The server sends the key from the environment to these hosts only.
   const envKeyAvailable =
-    provider === 'openai_compatible' && Boolean(meta?.env_api_key_available)
+    provider === 'openai_compatible' &&
+    Boolean(meta?.env_api_key_available) &&
+    (meta?.env_api_key_hosts ?? []).includes(hostOf(agent.endpoint_url))
   const envKeyPreview = meta?.env_api_key_preview ?? '********'
   const hasEffectiveKey = Boolean(agent.api_key) || envKeyAvailable
   const models = status?.online ? (status.models ?? []) : []
@@ -380,10 +424,9 @@ function AgentCard({
                   : 'API Key (optional)'
               }
             >
-              <input
-                type="password"
-                value={agent.api_key ?? ''}
-                onChange={(e) => onChange({ api_key: e.target.value || null })}
+              <ApiKeyInput
+                value={agent.api_key}
+                onCommit={(api_key) => onChange({ api_key })}
                 placeholder={
                   envKeyAvailable && !agent.api_key
                     ? envKeyPreview
