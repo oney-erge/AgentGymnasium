@@ -50,6 +50,8 @@ claude mcp add agentgymnasium -- uvx --from "agentgymnasium[mcp] @ git+https://g
 
 Codex and other MCP clients work too, see
 [the MCP setup](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/GETTING_STARTED.md#let-your-own-agent-solve-the-challenges-mcp).
+The challenges are also available as
+[an Inspect task](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/GETTING_STARTED.md#run-the-challenges-in-inspect).
 The [setup guide](https://github.com/oney-erge/AgentGymnasium/blob/main/docs/GETTING_STARTED.md)
 also covers Docker and installing from a clone.
 

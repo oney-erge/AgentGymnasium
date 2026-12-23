@@ -39,7 +39,7 @@ Keep backend, frontend and documentation aligned, and add user-visible changes t
 
 - `backend/agentgymnasium/`: `core` (schemas, paths), `api`, `tools` (registry and
   the single apply function), `engines`, `agents` (providers, runner), `services`,
-  `challenges`, `worlds`, `mcp_server.py`.
+  `challenges`, `worlds`, `mcp_server.py`, `inspect_tasks.py`.
 - `frontend/src/`: `screens`, `components`, `phaser` (renderer), `api`.
 - `backend/agentgymnasium/static/` is the built UI and is committed on purpose.
   After a frontend change, rebuild and commit the bundle in the same change.

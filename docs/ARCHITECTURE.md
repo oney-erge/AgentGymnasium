@@ -45,6 +45,7 @@ flowchart TD
 | Schemas | `backend/agentgymnasium/core/schemas` | Pydantic v2 models for launches, models, experiments, designs, traces, scores, tools, and embodiment. |
 | Tools | `backend/agentgymnasium/tools` | Registry of 19 tools + the single `apply_tool_call` mutation chokepoint. |
 | MCP | `backend/agentgymnasium/mcp_server.py`, `services/evaluate.py` | The challenges as MCP tools for an outside agent, with the same rules and scoring as a launched run. |
+| Inspect | `backend/agentgymnasium/inspect_tasks.py`, `services/evaluate.py` | The challenges as one Inspect task. Inspect runs the model, and the designs go through the same path as over MCP. |
 | Engines | `backend/agentgymnasium/engines` | `EngineAdapter` base + Pymunk2D engine producing engine-neutral traces. `pymunk2d/beams.py` breaks a beam when the load on a span passes its strength. |
 | Beam model | `backend/agentgymnasium/core/structures.py` | Weight, cost, strength, supports and bending moments. The engine, the scoring and the version generator (`services/load_bridge.py`) all use it. |
 | Agents | `backend/agentgymnasium/agents` | Providers (mock / localdeploy / OpenAI-compatible / manual), prompts, and the attempt runner. |
